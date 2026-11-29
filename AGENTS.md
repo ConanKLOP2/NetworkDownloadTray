@@ -73,8 +73,6 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
 
 ## Safety rules for agents
 
-- **Do not launch the real app** to test or benchmark changes: it reads/writes the user's real
-  `%AppData%` settings and can touch HKCU Run. Launch it only when the user asks (e.g. after a publish).
 - Tests must use a temp-path `SettingsService` and a fake `IStartupStore` (see `DesktopIntegrationTests`).
 - Put benchmark harnesses and scratch projects outside the repo. Measure CPU time and allocations
   (`GC.GetAllocatedBytesForCurrentThread`) against a baseline build; wall time is noisy under parallel builds.
