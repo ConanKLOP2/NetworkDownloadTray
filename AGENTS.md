@@ -64,8 +64,8 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
   when the hot set changes, or on any anomaly (error, status not Up, counter going backwards, Guid mismatch, > 8 hot adapters).
   Non-included adapters and a newly-Up adapter may therefore lag up to 5 s. When an adapter is *added* to the hot set on a partial
   read, the reader re-reads (now full) in the same tick so no stale counter becomes a baseline. Keep it that way.
-- **Memory trim:** while the app lives only in the tray (minimized start, or the window hidden) 
-  (debounced 5 s, UI thread) runs a compacting GC and trims the working set (~100 MB → ~8 MB shown in Task Manager; private
+- **Memory trim:** while the app lives only in the tray (minimized start, or the window hidden)
+  `MemoryTrimScheduler` (debounced 5 s, UI thread) runs a compacting GC and trims the working set (~100 MB → ~8 MB shown in Task Manager; private
   bytes are unchanged). Show cancels it, Exit cancels it. Never trim from the 1 s tick.
 - **Threading:** UI objects are touched only on the dispatcher. `ConfigureAdapters`/`Reset` run on the UI thread
   and must never wait on OS I/O. `SystemEvents` fire on their own thread — marshal via the dispatcher.
