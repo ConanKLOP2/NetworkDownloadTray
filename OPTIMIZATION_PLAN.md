@@ -292,3 +292,19 @@ Số đo mới (36 adapter, 16 Up, 1 được tính): tick ~0.65 ms / 11.3 KB; q
 Đợt 2 đã làm (PR tiếp theo): đọc `GetIfEntry2` cho adapter đang tính, tick ~0.65 → ~0.1 ms, 3.1 KB → 0.86 KB; đổi lại nhận adapter mới chậm tới 5 s nếu thiếu
 `NetworkChange`. Chưa làm: đợt 3 — đo và giải phóng `MainWindow` sau khi ẩn (cần chạy app thật). Tham khảo repo public (NetSpeedTray, TrafficMonitor, NetworkSpeed): đều polling,
 không có cách nhẹ hơn; không dùng `NotifyIpInterfaceChange` vì `NetworkChange` đã đủ. NetSpeedTray/NetworkSpeed là GPL v3 — không chép code.
+
+### Đợt 3 — bộ nhớ MainWindow (2026-11-29)
+
+Harness ngoài repo (settings tạm, tray/startup giả), mỗi trạng thái đo ở tiến trình riêng, `ConcurrentGarbageCollection=false`:
+
+| Trạng thái | Working set | Private |
+|---|---|---|
+| Không có cửa sổ | ~38–43 MB | ~11–12 MB |
+| Cửa sổ đang hiện | ~102–105 MB | ~49 MB |
+| Ẩn (không GC) | ~99–101 MB | ~44 MB |
+| Ẩn + GC cưỡng bức | ~101 MB | ~46 MB |
+| Đóng cửa sổ thật + GC | ~20 MB | ~47 MB |
+| Ẩn + GC + trim working set | ~5–8 MB | ~46 MB |
+
+Kết luận: đóng/tạo lại cửa sổ không trả private bytes (loại bỏ). Làm: `MemoryTrimScheduler` — sau khi khởi động thu nhỏ và 5 s sau mỗi lần ẩn cửa sổ, chạy GC nén + trim working set
+(Task Manager: ~101 MB → ~8.6 MB, đo qua `App` thật). Trang được nạp lại khi cần; private bytes không đổi, nên đây là giảm số hiển thị/áp lực RAM, không phải giảm commit.

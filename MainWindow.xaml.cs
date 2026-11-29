@@ -51,7 +51,12 @@ public partial class MainWindow : Window
         _monitor.SpeedUpdated += MonitorSpeedUpdated;
         _monitor.DiagnosticsUpdated += MonitorDiagnosticsUpdated;
         Loaded += (_, _) => RefreshVisibleState();
-        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshVisibleState(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            var app = Application.Current as App;
+            if (IsVisible) { app?.CancelTrim(); RefreshVisibleState(); }
+            else app?.RequestTrim();
+        };
         _loading = false;
         UpdateStartupStatus();
     }
