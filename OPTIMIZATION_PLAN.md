@@ -289,6 +289,6 @@ Số đo mới (36 adapter, 16 Up, 1 được tính): tick ~0.65 ms / 11.3 KB; q
   `NetworkAdapterDiagnostic` bất biến khi không đổi. Tick: 11.3 KB → 3.1 KB.
 - Lưới an toàn: `settings.json` hỏng được sao lưu `.corrupt` trước khi dùng mặc định; CI `windows-latest` (`-warnaserror`, cần xác nhận ở lần chạy đầu).
 
-Chưa làm (cần quyết định/cho phép): đợt 2 — đọc `GetIfEntry2` cho adapter đang tính (tick ~0.65 → ~0.1 ms, đổi lại nhận adapter mới chậm tới 5 s nếu thiếu
-`NetworkChange`); đợt 3 — đo và giải phóng `MainWindow` sau khi ẩn (cần chạy app thật). Tham khảo repo public (NetSpeedTray, TrafficMonitor, NetworkSpeed): đều polling,
+Đợt 2 đã làm (PR tiếp theo): đọc `GetIfEntry2` cho adapter đang tính, tick ~0.65 → ~0.1 ms, 3.1 KB → 0.86 KB; đổi lại nhận adapter mới chậm tới 5 s nếu thiếu
+`NetworkChange`. Chưa làm: đợt 3 — đo và giải phóng `MainWindow` sau khi ẩn (cần chạy app thật). Tham khảo repo public (NetSpeedTray, TrafficMonitor, NetworkSpeed): đều polling,
 không có cách nhẹ hơn; không dùng `NotifyIpInterfaceChange` vì `NetworkChange` đã đủ. NetSpeedTray/NetworkSpeed là GPL v3 — không chép code.
