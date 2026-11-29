@@ -187,3 +187,12 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Kết quả: tick 0.5–0.65 ms → ~0.08–0.15 ms (wall), 3.1 KB → 0.86 KB; lần đọc đầy đủ mỗi 5 s vẫn ~0.65 ms.
 - Vấn đề còn lại: adapter mới Up không kèm `NetworkChange` và dữ liệu chẩn đoán của adapter không được tính có thể trễ tới 5 s; test provider thật bỏ qua (return) trên máy không có adapter Up có hàng native; chưa chạy app thật.
 - Bước tiếp theo: đợt 3 (bộ nhớ `MainWindow`, cần chạy app thật).
+
+## 2026-11-29 — R3c — Trim bộ nhớ khi chỉ còn ở tray
+
+- Mục tiêu: giảm bộ nhớ hiển thị khi app chỉ nằm ở tray. Số đo và quyết định trong `OPTIMIZATION_PLAN.md` (Đợt 3).
+- Files thay đổi: `Services/MemoryTrimmer.cs` (mới), `App.xaml.cs`, `MainWindow.xaml.cs`, `tests/.../MemoryTrimTests.cs` (mới), `AGENTS.md`, tài liệu plan/history; `AGENTS.md` cũng bỏ quy tắc "không chạy app thật".
+- Thay đổi chính: `MemoryTrimScheduler` (debounce 5 s) gọi GC nén + `SetProcessWorkingSetSize(-1,-1)` sau khởi động thu nhỏ và sau mỗi lần ẩn cửa sổ; hiện cửa sổ/Exit hủy lịch.
+- Kiểm tra đã chạy: `dotnet build -c Release -warnaserror` 0 warning; `dotnet test -c Release` hai lần 93 passed, 0 failed, 1 skipped có chủ đích; harness với `App` thật: ẩn → working set 101 MB → 8,6 MB sau 5 s.
+- Kết quả: working set khi ẩn ~101 MB → ~8,6 MB; private bytes không đổi (~46 MB). Đóng/tạo lại cửa sổ bị loại vì không giảm private.
+- Vấn đề còn lại: các trang bị trim sẽ nạp lại (soft fault) khi mở cửa sổ/tick tiếp theo; chưa kiểm tra trên desktop thật (tray thật, DPI, sleep/wake).

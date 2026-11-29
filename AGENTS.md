@@ -64,6 +64,9 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
   when the hot set changes, or on any anomaly (error, status not Up, counter going backwards, Guid mismatch, > 8 hot adapters).
   Non-included adapters and a newly-Up adapter may therefore lag up to 5 s. When an adapter is *added* to the hot set on a partial
   read, the reader re-reads (now full) in the same tick so no stale counter becomes a baseline. Keep it that way.
+- **Memory trim:** while the app lives only in the tray (minimized start, or the window hidden) 
+  (debounced 5 s, UI thread) runs a compacting GC and trims the working set (~100 MB → ~8 MB shown in Task Manager; private
+  bytes are unchanged). Show cancels it, Exit cancels it. Never trim from the 1 s tick.
 - **Threading:** UI objects are touched only on the dispatcher. `ConfigureAdapters`/`Reset` run on the UI thread
   and must never wait on OS I/O. `SystemEvents` fire on their own thread — marshal via the dispatcher.
 - **Lifecycle:** `ShutdownMode=OnExplicitShutdown`; the X button hides to tray, Exit shuts down.
@@ -111,7 +114,7 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
 | `AdapterCounterTracker.Sample` | 0 B alloc | 0 B |
 | Icon rebuild 32 px (on text change) | ≤ 0.8 ms | 0.15–0.19 ms (2026-11-29) |
 
-Rejected on purpose (don't re-propose without new data): caching `TrayIconSize.Read()` (2 µs),
+Rejected on purpose (don't re-propose without new data): closing/recreating `MainWindow` after hide (measured: private bytes stay ~47 MB after a real Close + GC, WPF types remain loaded), caching `TrayIconSize.Read()` (2 µs),
 `InvariantGlobalization`, H.NotifyIcon EfficiencyMode, changing the 1 s interval. Details: `OPTIMIZATION_PLAN.md`.
 
 ## Code style
