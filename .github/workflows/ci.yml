@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          # If 10.0 GA is unavailable on the runner, preview may be needed: use dotnet-quality: 'preview'.
+          dotnet-quality: ga
+
+      - name: Build
+        # NuGet audit advisories (NU1901-NU1904) must not fail the build when a new CVE is published.
+        run: dotnet build NetworkDownloadTray.sln -c Release -warnaserror "-p:WarningsNotAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904"
+
+      - name: Test
+        run: dotnet test NetworkDownloadTray.sln -c Release --no-build

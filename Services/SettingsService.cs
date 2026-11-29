@@ -20,9 +20,23 @@ public sealed class SettingsService
             settings.AdapterOverrides ??= new();
             return settings;
         }
-        catch (JsonException) { return new AppSettings(); }
-        catch (IOException) { return new AppSettings(); }
-        catch (UnauthorizedAccessException) { return new AppSettings(); }
+        catch (JsonException ex)
+        {
+            AppLog.Error("Load settings (corrupt file)", ex);
+            BackupCorruptFile();
+            return new AppSettings();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Error("Load settings", ex);
+            return new AppSettings();
+        }
+    }
+
+    private void BackupCorruptFile()
+    {
+        try { File.Copy(_filePath, _filePath + ".corrupt", overwrite: true); }
+        catch (Exception ex) { AppLog.Error("Back up corrupt settings file", ex); }
     }
 
     public void Save(AppSettings settings)

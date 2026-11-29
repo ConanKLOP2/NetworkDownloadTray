@@ -27,6 +27,29 @@ internal static class IpHelperApi
         return new Guid(bytes);
     }
 
+    // Allocation-free mixed hash of the row's InterfaceGuid, for order-independent table signatures.
+    internal static ulong GuidHash(IntPtr row)
+    {
+        ulong x = (ulong)Marshal.ReadInt64(row, GuidOffset) * 0x9E3779B97F4A7C15UL;
+        ulong y = (ulong)Marshal.ReadInt64(row, GuidOffset + 8) * 0xC2B2AE3D27D4EB4FUL;
+        ulong h = x ^ (y >> 29) ^ (y << 17);
+        h ^= h >> 32;
+        return h * 0xFF51AFD7ED558CCDUL;
+    }
+
+    internal static ulong TableSignature(IntPtr table)
+    {
+        int count = RowCount(table);
+        ulong sum = 0, xor = 0;
+        for (int i = 0; i < count; i++)
+        {
+            ulong h = GuidHash(Row(table, i));
+            sum += h;
+            xor ^= h;
+        }
+        return sum ^ (xor * 31) ^ (ulong)count;
+    }
+
     internal static string Alias(IntPtr row) => Marshal.PtrToStringUni(row + AliasOffset) ?? "";
     internal static string Description(IntPtr row) => Marshal.PtrToStringUni(row + DescriptionOffset) ?? "";
     internal static uint Type(IntPtr row) => (uint)Marshal.ReadInt32(row, TypeOffset);
