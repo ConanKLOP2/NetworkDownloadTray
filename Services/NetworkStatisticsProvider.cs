@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
 using NetworkDownloadTray.Services.Native;
 
 namespace NetworkDownloadTray.Services;
@@ -13,9 +14,10 @@ public interface INetworkStatisticsProvider
     IReadOnlyList<AdapterStatistics> Read();
 }
 
-public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
+public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider, IHotAdapterProvider
 {
-    // Safety net for renames only; adapter add/remove is detected by the table signature.
+    // Safety net for renames only; adapter add/remove is detected by the table signature on each full read
+    // (at most FullReadIntervalMs late while the fast path runs; NetworkChange forces an immediate full read).
     internal const long MaxCacheAgeMs = 600_000;
     // Shorter refresh while a cached adapter has no native row (managed fallback path).
     internal const long NoRowCacheAgeMs = 30_000;
@@ -52,12 +54,31 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
     private bool _hasNoRow;
     private bool _nativeFailureLogged;
     private readonly Func<long> _tick;
+    // Fast path (GetIfEntry2 by Luid for the hot adapters); all guarded by _gate.
+    internal const long FullReadIntervalMs = 5_000;
+    internal const int HotLimit = 8;
+    private string[] _hotIds = [];
+    private int[] _hotIndex = [];
+    private bool _hotDirty = true, _fastValid;
+    private long _lastFullAt;
+    private long[] _luid = [];
+    private AdapterStatistics[] _records = [];
+    private readonly byte[] _rowBuffer = GC.AllocateArray<byte>(IpHelperApi.RowSize, pinned: true);
+    private readonly IntPtr _rowPtr;
 
     public NetworkStatisticsProvider() : this(null) { }
 
-    internal NetworkStatisticsProvider(Func<long>? tick) => _tick = tick ?? (() => Environment.TickCount64);
+    internal NetworkStatisticsProvider(Func<long>? tick)
+    {
+        _tick = tick ?? (() => Environment.TickCount64);
+        _rowPtr = Marshal.UnsafeAddrOfPinnedArrayElement(_rowBuffer, 0);
+    }
 
     internal int EnumerationCount { get; private set; }
+    internal int FullReadCount { get; private set; }
+    // Test seams: the NetworkChange generation and the per-adapter native read (GetIfEntry2 by default).
+    internal Func<int> Generation = static () => Volatile.Read(ref _networkGeneration);
+    internal Func<IntPtr, int> EntryReader = static row => IpHelperApi.GetIfEntry2(row);
     // Test seam: XORed into the table signature to simulate an adapter being added/removed.
     internal ulong SignatureSalt;
     // Age after which the cache is refreshed; short while rows and managed adapters do not match one to one.
@@ -65,47 +86,118 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
 
     internal void Invalidate() => _invalid = true;
 
+    public bool LastReadWasFull { get; private set; } = true;
+
+    public void SetHotAdapters(IReadOnlyCollection<string> ids)
+    {
+        lock (_gate)
+        {
+            _hotIds = [.. ids];
+            _hotDirty = true;
+        }
+    }
+
     public IReadOnlyList<AdapterStatistics> Read()
     {
         lock (_gate)
         {
-            int error;
-            IntPtr table;
-            try { error = IpHelperApi.GetIfTable2(out table); }
-            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            if (CanReadFast() && TryReadFast() is { } fast)
             {
-                LogNativeFailure(ex);
-                return ReadManaged();
+                LastReadWasFull = false;
+                return fast;
             }
-            if (error != 0)
-            {
-                LogNativeFailure(new Win32Exception(error));
-                return ReadManaged();
-            }
-            try
-            {
-                bool fresh = false;
-                ulong signature = IpHelperApi.TableSignature(table) ^ SignatureSalt;
-                if (IsStale(signature)) { Enumerate(signature); fresh = true; }
-                if (!Join(table, fresh) && !fresh)
-                {
-                    // A cached adapter vanished: refresh membership now so this tick stays complete.
-                    Enumerate(signature);
-                    Join(table, true);
-                }
-                return BuildResult();
-            }
-            finally { IpHelperApi.FreeMibTable(table); }
+            LastReadWasFull = true;
+            return ReadFull();
         }
     }
 
-    private bool IsStale(ulong signature) => _invalid || Volatile.Read(ref _networkGeneration) != _seenGeneration
+    private IReadOnlyList<AdapterStatistics> ReadFull()
+    {
+        _fastValid = false;
+        int error;
+        IntPtr table;
+        try { error = IpHelperApi.GetIfTable2(out table); }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            LogNativeFailure(ex);
+            return ReadManaged();
+        }
+        if (error != 0)
+        {
+            LogNativeFailure(new Win32Exception(error));
+            return ReadManaged();
+        }
+        try
+        {
+            bool fresh = false;
+            ulong signature = IpHelperApi.TableSignature(table) ^ SignatureSalt;
+            if (IsStale(signature)) { Enumerate(signature); fresh = true; }
+            if (!Join(table, fresh) && !fresh)
+            {
+                // A cached adapter vanished: refresh membership now so this tick stays complete.
+                Enumerate(signature);
+                Join(table, true);
+            }
+            var result = BuildResult();
+            FullReadCount++;
+            _lastFullAt = _tick();
+            _hotDirty = false;
+            ResolveHot();
+            return result;
+        }
+        finally { IpHelperApi.FreeMibTable(table); }
+    }
+
+    private void ResolveHot()
+    {
+        _hotIndex = new int[_hotIds.Length];
+        _fastValid = _hotIds.Length is > 0 and <= HotLimit;
+        for (int h = 0; h < _hotIds.Length; h++)
+        {
+            int index = -1;
+            for (int i = 0; i < _adapters.Length; i++)
+                if (_adapters[i].Adapter.Id == _hotIds[h]) { index = i; break; }
+            _hotIndex[h] = index;
+            if (index < 0 || !_found[index]) _fastValid = false;
+        }
+    }
+
+    private bool CanReadFast() => _fastValid && !_hotDirty && !_invalid
+        && Generation() == _seenGeneration
+        && _tick() - _lastFullAt <= FullReadIntervalMs;
+
+    // Polls only the hot adapters by Luid. Returns null (caller does a full read) on any anomaly.
+    private IReadOnlyList<AdapterStatistics>? TryReadFast()
+    {
+        var row = _rowPtr;
+        try
+        {
+            foreach (int index in _hotIndex)
+            {
+                IpHelperApi.SetLookupLuid(row, _luid[index]);
+                if (EntryReader(row) != 0) return null;
+                // A reused Luid must not attribute another adapter's bytes to this Id.
+                if (IpHelperApi.InterfaceGuid(row) != _adapters[index].Guid) return null;
+                var status = (OperationalStatus)IpHelperApi.OperStatus(row);
+                long bytes = IpHelperApi.InOctets(row);
+                if (status != OperationalStatus.Up || bytes < _bytes[index]) return null;
+                _status[index] = status;
+                _bytes[index] = bytes;
+                var adapter = _adapters[index].Adapter;
+                _records[index] = new(adapter.Id, adapter.Name, adapter.Description, adapter.NetworkInterfaceType, status, bytes);
+            }
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
+        return new List<AdapterStatistics>(_records);
+    }
+
+    private bool IsStale(ulong signature) => _invalid || Generation() != _seenGeneration
         || signature != _enumeratedSignature
         || _tick() - _enumeratedAt > CurrentMaxAgeMs;
 
     private void Enumerate(ulong signature)
     {
-        int generation = Volatile.Read(ref _networkGeneration);
+        int generation = Generation();
         var adapters = NetworkInterface.GetAllNetworkInterfaces();
         // Mark fresh only after a successful enumeration so a failure retries next tick.
         _invalid = false;
@@ -125,6 +217,8 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
         _status = new OperationalStatus[adapters.Length];
         _bytes = new long[adapters.Length];
         _found = new bool[adapters.Length];
+        _luid = new long[adapters.Length];
+        _records = new AdapterStatistics[adapters.Length];
     }
 
     // Returns false when an adapter that previously had a table row is missing (removed adapter).
@@ -146,6 +240,7 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
             _found[index] = true;
             _status[index] = (OperationalStatus)IpHelperApi.OperStatus(row);
             _bytes[index] = IpHelperApi.InOctets(row);
+            _luid[index] = IpHelperApi.Luid(row);
         }
         bool complete = true;
         for (int i = 0; i < _adapters.Length; i++)
@@ -165,7 +260,7 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
         for (int i = 0; i < _adapters.Length; i++)
         {
             var adapter = _adapters[i].Adapter;
-            result.Add(_found[i]
+            result.Add(_records[i] = _found[i]
                 ? new(adapter.Id, adapter.Name, adapter.Description, adapter.NetworkInterfaceType, _status[i], _bytes[i])
                 : ToStatistics(adapter));
         }

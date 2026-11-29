@@ -15,6 +15,17 @@ internal static class IpHelperApi
     [DllImport("iphlpapi.dll")]
     internal static extern void FreeMibTable(IntPtr memory);
 
+    [DllImport("iphlpapi.dll")]
+    internal static extern int GetIfEntry2(IntPtr row);
+
+    // MIB_IF_ROW2: InterfaceLuid @0 (8 bytes), InterfaceIndex @8. GetIfEntry2 looks up by Luid when it is set.
+    internal static long Luid(IntPtr row) => Marshal.ReadInt64(row, 0);
+    internal static void SetLookupLuid(IntPtr row, long luid)
+    {
+        Marshal.WriteInt64(row, 0, luid);
+        Marshal.WriteInt32(row, 8, 0);
+    }
+
     internal static int RowCount(IntPtr table) => Marshal.ReadInt32(table);
     internal static IntPtr Row(IntPtr table, int index) => table + RowsOffset + index * RowSize;
 

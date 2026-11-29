@@ -59,6 +59,11 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
   **Suspend must only reset, never stop the timer** — `SystemEvents` does not report `PBT_APMRESUMEAUTOMATIC`,
   so a stopped timer might never restart. After any reset/override change the in-flight read is discarded
   (no speed spike, one "Measuring" tick is expected).
+- **Hot-adapter fast path:** the reader tells `IHotAdapterProvider` which adapters are included; the provider polls only those
+  with `GetIfEntry2` (by Luid, Guid re-checked) and does a full `GetIfTable2` read every 5 s, on `NetworkChange`/`Invalidate`,
+  when the hot set changes, or on any anomaly (error, status not Up, counter going backwards, Guid mismatch, > 8 hot adapters).
+  Non-included adapters and a newly-Up adapter may therefore lag up to 5 s. When an adapter is *added* to the hot set on a partial
+  read, the reader re-reads (now full) in the same tick so no stale counter becomes a baseline. Keep it that way.
 - **Threading:** UI objects are touched only on the dispatcher. `ConfigureAdapters`/`Reset` run on the UI thread
   and must never wait on OS I/O. `SystemEvents` fire on their own thread — marshal via the dispatcher.
 - **Lifecycle:** `ShutdownMode=OnExplicitShutdown`; the X button hides to tray, Exit shuts down.
@@ -103,7 +108,7 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
 
 | Path | Budget | Measured 2026-09-23 |
 |---|---|---|
-| Per-second tick (`ReadWithDiagnostics`) | ≤ 2 ms CPU, ≤ 5 KB alloc | ~0.5–0.65 ms, 3.1 KB (2026-11-29; provider 2.6 KB is the floor) |
+| Per-second tick (`ReadWithDiagnostics`) | ≤ 1 ms CPU, ≤ 2 KB alloc | ~0.08–0.15 ms, 0.86 KB (2026-11-29, hot-adapter fast path; a full `GetIfTable2` read every 5 s costs ~0.65 ms, 2.6 KB) |
 | Adapter re-enumeration (`GetAllNetworkInterfaces`) | only on GUID-set change / NetworkChange / 10 min | 13–20 ms, ~53 KB when it fires |
 | `AdapterCounterTracker.Sample` | 0 B alloc | 0 B |
 | Icon rebuild 32 px (on text change) | ≤ 0.8 ms | 0.15–0.19 ms (2026-11-29) |

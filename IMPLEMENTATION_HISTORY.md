@@ -176,3 +176,14 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Kết quả: cấp phát mỗi tick 11.3 KB → 3.1 KB; `AdapterFilter` 5 KB → 40 B cho 36 adapter; số lần quét lại adapter trong 5 phút mô phỏng: ~10 → 1–3.
 - Vấn đề còn lại: đổi tên adapter (cùng GUID) chỉ được nhận qua `NetworkChange` hoặc sau tối đa 10 phút; CI cần chạy lần đầu để xác nhận `-warnaserror`; đợt 2 và 3 chưa làm; kiểm tra desktop thật vẫn mở.
 - Bước tiếp theo: xử lý kết quả review độc lập, rồi tạo PR khi người dùng yêu cầu.
+
+## 2026-11-29 — R3b — Đường nhanh GetIfEntry2 cho adapter đang tính (multi-agent)
+
+- Mục tiêu: bỏ đọc cả bảng `GetIfTable2` mỗi giây khi chỉ 1–3 adapter feed tốc độ. Chi tiết `OPTIMIZATION_PLAN.md` §9, quy tắc trong `AGENTS.md` (Hot-adapter fast path).
+- Files thay đổi: `Services/NetworkStatisticsProvider.cs`, `Services/Native/IpHelperApi.cs`, `Services/NetworkSpeedReader.cs`, `Services/IHotAdapterProvider.cs` (mới), `tests/.../FastPathTests.cs` (mới), `AGENTS.md`, tài liệu plan/history.
+- Thay đổi chính: provider chỉ poll `GetIfEntry2` theo Luid cho adapter được tính (≤ 8), đọc đủ bảng mỗi 5 s / khi `NetworkChange` / khi đổi tập / khi bất thường (lỗi, status khác Up, bộ đếm lùi, Guid không khớp). Reader báo tập adapter và, khi thêm adapter trên lần đọc không đầy đủ, đọc lại ngay (đầy đủ) để tick đó làm baseline, không tạo spike.
+- Review độc lập (2 góc nhìn): không HIGH; đã sửa test phụ thuộc máy/NetworkChange (seam `Generation`, `EntryReader`), phủ từng nhánh bất thường, kiểm tra Guid trên đường nhanh, tránh hai tick "Measuring" liên tiếp.
+- Kiểm tra đã chạy: `dotnet build -c Release -warnaserror` 0 warning; `dotnet test -c Release` hai lần 90 passed, 0 failed, 1 skipped có chủ đích; harness ngoài repo.
+- Kết quả: tick 0.5–0.65 ms → ~0.08–0.15 ms (wall), 3.1 KB → 0.86 KB; lần đọc đầy đủ mỗi 5 s vẫn ~0.65 ms.
+- Vấn đề còn lại: adapter mới Up không kèm `NetworkChange` và dữ liệu chẩn đoán của adapter không được tính có thể trễ tới 5 s; test provider thật bỏ qua (return) trên máy không có adapter Up có hàng native; chưa chạy app thật.
+- Bước tiếp theo: đợt 3 (bộ nhớ `MainWindow`, cần chạy app thật).

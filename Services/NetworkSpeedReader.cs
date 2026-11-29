@@ -15,6 +15,7 @@ public sealed class NetworkSpeedReader
     private readonly Func<double> _clock;
     private readonly Dictionary<string, Decision> _cache = new();
     private int _stamp;
+    private string[] _hotIds = [];
     private volatile IReadOnlyDictionary<string, bool> _overrides = new Dictionary<string, bool>();
     private int _resetGeneration, _appliedGeneration, _countTextFor = -1;
     private string _countText = string.Empty;
@@ -51,16 +52,16 @@ public sealed class NetworkSpeedReader
             // Generation first: observing a generation implies observing the overrides published before it.
             int generation = Volatile.Read(ref _resetGeneration);
             var overrides = _overrides;
-            IReadOnlyList<AdapterStatistics> adapters;
-            try { adapters = _provider.Read(); }
-            catch (NetworkInformationException ex)
-            {
-                _tracker.Reset();
-                _appliedGeneration = generation;
-                AppLog.Error("Read network adapters", ex);
-                return new(new(0, "Network statistics unavailable", false, false), []);
-            }
+            if (!TryReadAdapters(generation, out var adapters)) return Unavailable;
             var diagnostics = Build(adapters, overrides, out string description);
+            if (UpdateHotAdapters())
+            {
+                // A newly included adapter's bytes came from a partial read and may be stale, and the provider now owes
+                // a full read. Take it right away so this tick is still the baseline (one Measuring tick, not two).
+                _tracker.Reset();
+                if (!TryReadAdapters(generation, out adapters)) return Unavailable;
+                diagnostics = Build(adapters, overrides, out description);
+            }
             double now = _clock();
             int current = Volatile.Read(ref _resetGeneration);
             if (current != _appliedGeneration) { _tracker.Reset(); _appliedGeneration = current; }
@@ -71,6 +72,36 @@ public sealed class NetworkSpeedReader
             var (speed, measuring) = _tracker.Sample(_counters, now);
             return new(new(speed, description, measuring, available), diagnostics);
         }
+    }
+
+    private static readonly NetworkReadResult Unavailable = new(new(0, "Network statistics unavailable", false, false), []);
+
+    // Returns false (after resetting the baseline and logging) when the OS refuses to list adapters.
+    private bool TryReadAdapters(int generation, out IReadOnlyList<AdapterStatistics> adapters)
+    {
+        try { adapters = _provider.Read(); return true; }
+        catch (NetworkInformationException ex)
+        {
+            _tracker.Reset();
+            _appliedGeneration = generation;
+            AppLog.Error("Read network adapters", ex);
+            adapters = [];
+            return false;
+        }
+    }
+
+    // Tells a hot-adapter-aware provider which adapters feed the speed. Returns true when an adapter was ADDED to the
+    // set on a read that was not a full one (its bytes may be stale). Touched only under _readGate.
+    private bool UpdateHotAdapters()
+    {
+        if (_provider is not IHotAdapterProvider hot) return false;
+        bool added = false;
+        foreach (var id in _counters.Keys)
+            if (Array.IndexOf(_hotIds, id) < 0) { added = true; break; }
+        if (!added && _hotIds.Length == _counters.Count) return false;
+        _hotIds = [.. _counters.Keys];
+        hot.SetHotAdapters(_hotIds);
+        return added && !hot.LastReadWasFull;
     }
 
     private List<NetworkAdapterDiagnostic> Build(IReadOnlyList<AdapterStatistics> adapters,
