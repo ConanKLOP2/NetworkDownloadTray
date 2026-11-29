@@ -15,7 +15,10 @@ public interface INetworkStatisticsProvider
 
 public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
 {
-    private const long MaxCacheAgeMs = 30_000;
+    // Safety net for renames only; adapter add/remove is detected by the table signature.
+    internal const long MaxCacheAgeMs = 600_000;
+    // Shorter refresh while a cached adapter has no native row (managed fallback path).
+    internal const long NoRowCacheAgeMs = 30_000;
     // Static so providers are never rooted by NetworkChange; each instance compares generations.
     private static int _networkGeneration;
 
@@ -45,9 +48,20 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
     private volatile bool _invalid = true;
     private int _seenGeneration;
     private long _enumeratedAt;
+    private ulong _enumeratedSignature;
+    private bool _hasNoRow;
     private bool _nativeFailureLogged;
+    private readonly Func<long> _tick;
+
+    public NetworkStatisticsProvider() : this(null) { }
+
+    internal NetworkStatisticsProvider(Func<long>? tick) => _tick = tick ?? (() => Environment.TickCount64);
 
     internal int EnumerationCount { get; private set; }
+    // Test seam: XORed into the table signature to simulate an adapter being added/removed.
+    internal ulong SignatureSalt;
+    // Age after which the cache is refreshed; short while rows and managed adapters do not match one to one.
+    internal long CurrentMaxAgeMs => _hasNoRow ? NoRowCacheAgeMs : MaxCacheAgeMs;
 
     internal void Invalidate() => _invalid = true;
 
@@ -71,11 +85,12 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
             try
             {
                 bool fresh = false;
-                if (IsStale()) { Enumerate(); fresh = true; }
+                ulong signature = IpHelperApi.TableSignature(table) ^ SignatureSalt;
+                if (IsStale(signature)) { Enumerate(signature); fresh = true; }
                 if (!Join(table, fresh) && !fresh)
                 {
                     // A cached adapter vanished: refresh membership now so this tick stays complete.
-                    Enumerate();
+                    Enumerate(signature);
                     Join(table, true);
                 }
                 return BuildResult();
@@ -84,17 +99,20 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
         }
     }
 
-    private bool IsStale() => _invalid || Volatile.Read(ref _networkGeneration) != _seenGeneration
-        || Environment.TickCount64 - _enumeratedAt > MaxCacheAgeMs;
+    private bool IsStale(ulong signature) => _invalid || Volatile.Read(ref _networkGeneration) != _seenGeneration
+        || signature != _enumeratedSignature
+        || _tick() - _enumeratedAt > CurrentMaxAgeMs;
 
-    private void Enumerate()
+    private void Enumerate(ulong signature)
     {
         int generation = Volatile.Read(ref _networkGeneration);
         var adapters = NetworkInterface.GetAllNetworkInterfaces();
         // Mark fresh only after a successful enumeration so a failure retries next tick.
         _invalid = false;
         _seenGeneration = generation;
-        _enumeratedAt = Environment.TickCount64;
+        _enumeratedAt = _tick();
+        _enumeratedSignature = signature;
+        _hasNoRow = false;
         EnumerationCount++;
         _indexByGuid.Clear();
         _adapters = new CachedAdapter[adapters.Length];
@@ -118,7 +136,13 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
         for (int i = 0; i < count; i++)
         {
             IntPtr row = IpHelperApi.Row(table, i);
-            if (!_indexByGuid.TryGetValue(IpHelperApi.InterfaceGuid(row), out int index) || _found[index]) continue;
+            if (!_indexByGuid.TryGetValue(IpHelperApi.InterfaceGuid(row), out int index))
+            {
+                // A table row the managed enumeration does not list yet (or never lists): keep the short refresh age.
+                if (fresh) _hasNoRow = true;
+                continue;
+            }
+            if (_found[index]) continue;
             _found[index] = true;
             _status[index] = (OperationalStatus)IpHelperApi.OperStatus(row);
             _bytes[index] = IpHelperApi.InOctets(row);
@@ -129,7 +153,7 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider
             var cached = _adapters[i];
             if (_found[i] || cached.Guid is null) continue;
             // Adapters absent right after enumeration stay on the managed path until the next refresh.
-            if (fresh) cached.NoRow = true;
+            if (fresh) { cached.NoRow = true; _hasNoRow = true; }
             else if (!cached.NoRow) complete = false;
         }
         return complete;

@@ -26,6 +26,48 @@ public class SettingsServiceTests
     }
 
     [Fact]
+    public void CorruptFileIsBackedUpAndDefaultsReturned()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string file = Path.Combine(directory, "settings.json");
+        try
+        {
+            var service = new SettingsService(file);
+            byte[] first = [0x7B, 0x62, 0x72, 0x6F, 0x6B, 0x65, 0x6E];
+            File.WriteAllBytes(file, first);
+            AppSettings loaded = service.Load();
+            Assert.False(loaded.StartMinimizedToTray);
+            Assert.Equal(first, File.ReadAllBytes(file + ".corrupt"));
+            Assert.Equal(first, File.ReadAllBytes(file));
+
+            byte[] second = [0x5B, 0x31, 0x2C];
+            File.WriteAllBytes(file, second);
+            service.Load();
+            Assert.Equal(second, File.ReadAllBytes(file + ".corrupt"));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public void ValidFileIsNotBackedUp()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string file = Path.Combine(directory, "settings.json");
+        try
+        {
+            var service = new SettingsService(file);
+            service.Save(new AppSettings { StartMinimizedToTray = true });
+            byte[] before = File.ReadAllBytes(file);
+            Assert.True(service.Load().StartMinimizedToTray);
+            Assert.Equal(before, File.ReadAllBytes(file));
+            Assert.False(File.Exists(file + ".corrupt"));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
     public void MissingCorruptAndSavedSettingsAreHandled()
     {
         string directory = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTests", Guid.NewGuid().ToString("N"));
@@ -40,8 +82,8 @@ public class SettingsServiceTests
             service.Save(new AppSettings { StartMinimizedToTray = true, AdapterOverrides = new() { ["adapter-id"] = false } });
             Assert.True(service.Load().StartMinimizedToTray);
             Assert.False(service.Load().AdapterOverrides["adapter-id"]);
-            Assert.Single(Directory.GetFiles(directory));
+            Assert.Equal(2, Directory.GetFiles(directory).Length);
         }
-        finally { File.Delete(file); Directory.Delete(directory); }
+        finally { Directory.Delete(directory, recursive: true); }
     }
 }

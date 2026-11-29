@@ -166,3 +166,13 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Review độc lập: sửa lỗi MED — dừng timer khi Suspend có thể khiến app ngừng cập nhật mãi mãi vì `SystemEvents` không báo `PBT_APMRESUMEAUTOMATIC`; nay Suspend chỉ reset. Sửa LOW — cache adapter chỉ đánh dấu mới sau khi enumerate thành công.
 - Vấn đề còn lại: trạng thái adapter không có dòng `GetIfTable2` (không gặp trên máy này) có thể trễ tới 30 s; win-x64 lớn hơn 16 MB do ReadyToRun; lần Open đầu sau khởi động thu nhỏ mất ~1–2 s.
 - Bước tiếp theo: kiểm tra trên desktop thật — native tray test (`NDT_DESKTOP_TESTS=1`), restart Explorer, khóa/mở khóa, sleep/wake.
+
+## 2026-11-29 — R3 — Tối ưu steady-state vòng 3 (multi-agent)
+
+- Mục tiêu: bỏ chi phí quét lại adapter định kỳ và giảm cấp phát mỗi tick; thêm lưới an toàn. Chi tiết trong `OPTIMIZATION_PLAN.md` §9.
+- Files thay đổi: `Services/NetworkStatisticsProvider.cs`, `Services/Native/IpHelperApi.cs`, `Services/NetworkSpeedReader.cs`, `Services/AdapterFilter.cs`, `Services/SettingsService.cs`, `.github/workflows/ci.yml` (mới), tests (`ProviderTests`, `SettingsServiceTests` mở rộng; `AllocationBudgetTests` mới), `AGENTS.md` (bảng ngân sách).
+- Thay đổi chính: chữ ký tập GUID thay quét 30 s; cache quyết định filter theo Id + tái dùng record; sao lưu settings hỏng; CI.
+- Kiểm tra đã chạy: `dotnet build -c Release` (0 warning / 0 error); `dotnet test -c Release` hai lần (75 passed, 0 failed, 1 skipped có chủ đích); harness ngoài repo trên máy thật.
+- Kết quả: cấp phát mỗi tick 11.3 KB → 3.1 KB; `AdapterFilter` 5 KB → 40 B cho 36 adapter; số lần quét lại adapter trong 5 phút mô phỏng: ~10 → 1–3.
+- Vấn đề còn lại: đổi tên adapter (cùng GUID) chỉ được nhận qua `NetworkChange` hoặc sau tối đa 10 phút; CI cần chạy lần đầu để xác nhận `-warnaserror`; đợt 2 và 3 chưa làm; kiểm tra desktop thật vẫn mở.
+- Bước tiếp theo: xử lý kết quả review độc lập, rồi tạo PR khi người dùng yêu cầu.

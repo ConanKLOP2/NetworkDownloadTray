@@ -16,8 +16,21 @@ public static class AdapterFilter
         if (type is not (NetworkInterfaceType.Ethernet or NetworkInterfaceType.FastEthernetT
             or NetworkInterfaceType.GigabitEthernet or NetworkInterfaceType.Wireless80211))
             return "Interface type excluded";
-        string identity = name + " " + description;
-        return Markers.Any(x => identity.Contains(x, StringComparison.OrdinalIgnoreCase))
-            ? "Virtual/filter interface (heuristic)" : "";
+        return IsVirtual(name, description) ? "Virtual/filter interface (heuristic)" : "";
+    }
+
+    // Exact semantics of searching name + " " + description, without allocating for normal-length identities.
+    private static bool IsVirtual(string name, string description)
+    {
+        name ??= ""; description ??= "";
+        int length = name.Length + 1 + description.Length;
+        Span<char> buffer = length <= 512 ? stackalloc char[512] : new char[length];
+        name.CopyTo(buffer);
+        buffer[name.Length] = ' ';
+        description.CopyTo(buffer[(name.Length + 1)..]);
+        ReadOnlySpan<char> identity = buffer[..length];
+        foreach (var marker in Markers)
+            if (identity.Contains(marker, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
     }
 }

@@ -56,6 +56,61 @@ public class ProviderTests
     }
 
     [Fact]
+    public void SteadyReadsDoNotReEnumerate()
+    {
+        long now = 0;
+        var provider = new NetworkStatisticsProvider(() => now);
+        provider.Read();
+        int count = provider.EnumerationCount;
+        for (int i = 0; i < 60; i++) { now += 1000; provider.Read(); }
+        // Tolerate one refresh from a real NetworkChange event racing the test.
+        Assert.InRange(provider.EnumerationCount, count, count + 1);
+    }
+
+    [Fact]
+    public void ChangedTableSignatureForcesReEnumeration()
+    {
+        long now = 0;
+        var provider = new NetworkStatisticsProvider(() => now);
+        provider.Read();
+        provider.Read();
+        int count = provider.EnumerationCount;
+        provider.SignatureSalt = 0x1234;
+        provider.Read();
+        Assert.True(provider.EnumerationCount > count);
+        count = provider.EnumerationCount;
+        provider.Read();
+        Assert.InRange(provider.EnumerationCount, count, count + 1);
+    }
+
+    [Fact]
+    public void AgeBasedRefreshFiresAfterMaxAge()
+    {
+        long now = 0;
+        var provider = new NetworkStatisticsProvider(() => now);
+        provider.Read();
+        long max = provider.CurrentMaxAgeMs; // 30 s on hosts where rows and adapters do not match one to one
+        now = max - 1_000;
+        provider.Read();
+        int count = provider.EnumerationCount;
+        now = max + 5_000;
+        provider.Read();
+        Assert.True(provider.EnumerationCount > count);
+    }
+
+    [Fact]
+    public void FiveSimulatedMinutesBarelyEnumerates()
+    {
+        long now = 0;
+        var provider = new NetworkStatisticsProvider(() => now);
+        provider.Read();
+        for (int i = 0; i < 300; i++) { now += 1000; provider.Read(); }
+        // Previously ~10 (every 30 s). Hosts whose rows and adapters do not match legitimately keep the 30 s refresh.
+        bool shortAge = provider.CurrentMaxAgeMs == NetworkStatisticsProvider.NoRowCacheAgeMs;
+        Assert.InRange(provider.EnumerationCount, 1, shortAge ? 12 : 3);
+    }
+
+    [Fact]
     public void SecondReadUsesCachedMembershipUntilInvalidated()
     {
         var provider = new NetworkStatisticsProvider();

@@ -99,9 +99,10 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
 
 | Path | Budget | Measured 2026-09-23 |
 |---|---|---|
-| Per-second tick (`ReadWithDiagnostics`) | ≤ 2 ms CPU, ≤ 15 KB alloc | ~0.9–1.0 ms, 11 KB |
+| Per-second tick (`ReadWithDiagnostics`) | ≤ 2 ms CPU, ≤ 5 KB alloc | ~0.5–0.65 ms, 3.1 KB (2026-11-29; provider 2.6 KB is the floor) |
+| Adapter re-enumeration (`GetAllNetworkInterfaces`) | only on GUID-set change / NetworkChange / 10 min | 13–20 ms, ~53 KB when it fires |
 | `AdapterCounterTracker.Sample` | 0 B alloc | 0 B |
-| Icon rebuild 32 px (on text change) | ≤ 0.8 ms | 0.45–0.61 ms |
+| Icon rebuild 32 px (on text change) | ≤ 0.8 ms | 0.15–0.19 ms (2026-11-29) |
 
 Rejected on purpose (don't re-propose without new data): caching `TrayIconSize.Read()` (2 µs),
 `InvariantGlobalization`, H.NotifyIcon EfficiencyMode, changing the 1 s interval. Details: `OPTIMIZATION_PLAN.md`.

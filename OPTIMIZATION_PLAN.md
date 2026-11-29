@@ -277,3 +277,18 @@ Wave 3 review findings and resolution:
 
 Open (needs a real desktop, not done by agents): native tray opt-in test, tooltip after Explorer restart,
 lock/unlock and sleep/wake resume, start-minimized first-Open latency.
+
+## 9. Vòng 3 — steady-state (2026-11-29)
+
+Số đo mới (36 adapter, 16 Up, 1 được tính): tick ~0.65 ms / 11.3 KB; quét lại adapter mỗi 30 s tốn 13–20 ms / ~53 KB
+(trung bình thêm ~0.5 ms mỗi giây). Đã làm (nhánh `perf/round3-steady-state`):
+
+- Provider: chữ ký tập GUID của `GetIfTable2` (đếm + sum/xor hash, 0 cấp phát) thay cho quét theo tuổi 30 s; tuổi cache tối đa 10 phút,
+  30 s chỉ khi có adapter không có hàng native.
+- Reader/filter: `AdapterFilter` không nối chuỗi/LINQ (giữ nguyên ngữ nghĩa `name + " " + description`); reader cache quyết định theo Id và tái dùng
+  `NetworkAdapterDiagnostic` bất biến khi không đổi. Tick: 11.3 KB → 3.1 KB.
+- Lưới an toàn: `settings.json` hỏng được sao lưu `.corrupt` trước khi dùng mặc định; CI `windows-latest` (`-warnaserror`, cần xác nhận ở lần chạy đầu).
+
+Chưa làm (cần quyết định/cho phép): đợt 2 — đọc `GetIfEntry2` cho adapter đang tính (tick ~0.65 → ~0.1 ms, đổi lại nhận adapter mới chậm tới 5 s nếu thiếu
+`NetworkChange`); đợt 3 — đo và giải phóng `MainWindow` sau khi ẩn (cần chạy app thật). Tham khảo repo public (NetSpeedTray, TrafficMonitor, NetworkSpeed): đều polling,
+không có cách nhẹ hơn; không dùng `NotifyIpInterfaceChange` vì `NetworkChange` đã đủ. NetSpeedTray/NetworkSpeed là GPL v3 — không chép code.
