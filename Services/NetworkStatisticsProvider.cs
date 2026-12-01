@@ -164,7 +164,7 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider, IHot
 
     private bool CanReadFast() => _fastValid && !_hotDirty && !_invalid
         && Generation() == _seenGeneration
-        && _tick() - _lastFullAt <= FullReadIntervalMs;
+        && _tick() - _lastFullAt < FullReadIntervalMs;
 
     // Polls only the hot adapters by Luid. Returns null (caller does a full read) on any anomaly.
     private IReadOnlyList<AdapterStatistics>? TryReadFast()
