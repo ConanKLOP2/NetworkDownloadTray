@@ -105,6 +105,21 @@ public class FastPathTests
     }
 
     [Fact]
+    public void FullReadHappensExactlyAtTheInterval()
+    {
+        var host = Host.Create();
+        if (host is null) return;
+        var provider = host.Provider;
+        host.Settle();
+        host.Now += NetworkStatisticsProvider.FullReadIntervalMs - 1;
+        provider.Read();
+        Assert.False(provider.LastReadWasFull);
+        host.Now += 1;
+        provider.Read();
+        Assert.True(provider.LastReadWasFull);
+    }
+
+    [Fact]
     public void HotSetChangeAndInvalidateForceFullRead()
     {
         var host = Host.Create();
