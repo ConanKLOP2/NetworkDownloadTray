@@ -196,3 +196,13 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Kiểm tra đã chạy: `dotnet build -c Release -warnaserror` 0 warning; `dotnet test -c Release` hai lần 93 passed, 0 failed, 1 skipped có chủ đích; harness với `App` thật: ẩn → working set 101 MB → 8,6 MB sau 5 s.
 - Kết quả: working set khi ẩn ~101 MB → ~8,6 MB; private bytes không đổi (~46 MB). Đóng/tạo lại cửa sổ bị loại vì không giảm private.
 - Vấn đề còn lại: các trang bị trim sẽ nạp lại (soft fault) khi mở cửa sổ/tick tiếp theo; chưa kiểm tra trên desktop thật (tray thật, DPI, sleep/wake).
+
+## 2026-12-02 — R3d — Sửa biên 5 s của đường nhanh (PR #4) và bản Rust đầy đủ
+
+- Mục tiêu: xử lý kết quả review Codex và ghi lại việc port sang Rust.
+- Files thay đổi: `Services/NetworkStatisticsProvider.cs`, `tests/.../FastPathTests.cs`; tài liệu history.
+- Thay đổi chính: `CanReadFast` dùng `<` thay `<=` nên lần đọc đầy đủ diễn ra đúng tại 5 s (trước đó có thể trễ tới 6 s với tick 1 s); thêm test `FullReadHappensExactlyAtTheInterval`.
+- Kiểm tra đã chạy: `dotnet build -c Release` 0 warning; `dotnet test -c Release` 94 passed, 0 failed, 1 skipped có chủ đích; CI xanh, PR #4 đã merge.
+- Bản Rust: repo riêng `ConanKLOP2/NetworkDownloadTray-rs` (settings.json dùng chung định dạng, tự khởi động, override adapter, cửa sổ chẩn đoán Win32, khóa phiên/suspend, đường nhanh `GetIfEntry2`; 76 test). Máy dev đang chạy bản Rust; chưa có bản thay thế chính thức cho .NET.
+- Vấn đề còn lại: kiểm tra desktop thật (icon, DPI, sleep/wake, Explorer khởi động lại) vẫn mở cho cả hai bản; số đo Rust bản đầy đủ chưa so lại được với .NET do có bản .NET khác giữ mutex.
+- Bước tiếp theo: chạy `RELEASE_CHECKLIST.md` trên desktop thật.
