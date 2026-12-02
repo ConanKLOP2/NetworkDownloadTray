@@ -11,7 +11,7 @@ public sealed class DownloadMonitorService : IDisposable
     private readonly NetworkSpeedReader _reader;
     private readonly DispatcherTimer _timer;
     private readonly Dispatcher _dispatcher;
-    private bool _disposed, _busy, _started, _locked;
+    private bool _disposed, _busy, _started, _locked, _disconnected;
     private int _generation;
 
     public event EventHandler<DownloadSpeedSnapshot>? SpeedUpdated;
@@ -43,7 +43,7 @@ public sealed class DownloadMonitorService : IDisposable
         _started = true;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
-        if (_locked) return;
+        if (_locked || _disconnected) return;
         _timer.Start();
         _ = RefreshAsync();
     }
@@ -59,10 +59,14 @@ public sealed class DownloadMonitorService : IDisposable
     {
         switch (e.Reason)
         {
-            case SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect:
+            case SessionSwitchReason.SessionLock:
                 Post(OnSessionLocked); break;
-            case SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect:
+            case SessionSwitchReason.SessionUnlock:
                 Post(OnSessionUnlocked); break;
+            case SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect:
+                Post(OnSessionDisconnected); break;
+            case SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect:
+                Post(OnSessionConnected); break;
         }
     }
 
@@ -75,6 +79,8 @@ public sealed class DownloadMonitorService : IDisposable
 
     internal void OnSessionLocked() { _locked = true; Pause(); }
     internal void OnSessionUnlocked() { _locked = false; Resume(); }
+    internal void OnSessionDisconnected() { _disconnected = true; Pause(); }
+    internal void OnSessionConnected() { _disconnected = false; Resume(); }
     // Suspend only resets: the timer cannot tick while asleep, and SystemEvents never reports
     // PBT_APMRESUMEAUTOMATIC, so stopping here could leave sampling stopped after wake.
     internal void OnSuspended() => ResetMeasurements();
@@ -89,7 +95,7 @@ public sealed class DownloadMonitorService : IDisposable
     private void Resume()
     {
         ResetMeasurements();
-        if (_disposed || !_started || _locked) return;
+        if (_disposed || !_started || _locked || _disconnected) return;
         _timer.Start();
         _ = RefreshAsync();
     }
