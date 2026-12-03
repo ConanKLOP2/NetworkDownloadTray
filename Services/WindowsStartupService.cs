@@ -15,7 +15,19 @@ public sealed class WindowsStartupService
         _fileExists = fileExists ?? File.Exists;
     }
     public string? RegisteredCommand => _store.Read();
-    public bool IsEnabled() => !string.IsNullOrWhiteSpace(RegisteredCommand);
+    // The Run value is shared with other copies of the app, so only an entry for this EXE counts as enabled.
+    public bool IsEnabled() => RegisteredCommand is { } command && IsThisCopy(command);
+    internal bool IsThisCopy(string command)
+    {
+        string text = command.Trim();
+        if (text.StartsWith('"'))
+        {
+            int end = text.IndexOf('"', 1);
+            text = end < 0 ? text[1..] : text[1..end];
+        }
+        else if (text.IndexOf(".exe", StringComparison.OrdinalIgnoreCase) is >= 0 and var exe) text = text[..(exe + 4)];
+        return text.Length > 0 && string.Equals(text, _processPath(), StringComparison.OrdinalIgnoreCase);
+    }
     public void SetEnabled(bool enabled)
     {
         if (!enabled) { _store.Write(null); return; }

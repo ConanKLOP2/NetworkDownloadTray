@@ -13,6 +13,7 @@ public sealed class DownloadMonitorService : IDisposable
     private readonly Dispatcher _dispatcher;
     private bool _disposed, _busy, _started, _locked, _disconnected;
     private int _generation;
+    private Task _inFlight = Task.CompletedTask;
 
     public event EventHandler<DownloadSpeedSnapshot>? SpeedUpdated;
     public event EventHandler<IReadOnlyList<NetworkAdapterDiagnostic>>? DiagnosticsUpdated;
@@ -108,9 +109,18 @@ public sealed class DownloadMonitorService : IDisposable
         _reader.Reset();
     }
 
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => _disposed || _busy ? Task.CompletedTask : _inFlight = SampleAsync();
+
+    // Refresh button: waits out a read in progress, then reads every adapter (not only the hot ones) at once.
+    internal async Task RefreshAllAsync()
     {
-        if (_disposed || _busy) return;
+        while (_busy) await _inFlight;
+        _reader.RequestFullRead();
+        await RefreshAsync();
+    }
+
+    private async Task SampleAsync()
+    {
         _busy = true;
         int generation = _generation;
         try

@@ -51,10 +51,30 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
   (`AllowUnsafeBlocks` is off) — use `Marshal.Read*`, following the existing `DllImport` style.
 - **Tray icon ownership:** assigning `TaskbarIcon.Icon` hands the `Icon` to H.NotifyIcon, which disposes the
   previous one. Never dispose the icon currently assigned. Never use `Bitmap.GetHicon` or write temp ICO files.
-- **Icon content:** max 4 characters, clamp at 9999, 1–3 digits use 5×7 glyphs and 4 digits use 3×7;
-  `...` = measuring, `-` = unavailable. No Gbps, no upload. Tooltip/window show the full value.
+- **Icon content:** max 4 characters, clamp at 9999; at 16 px 1–2 digits use 5×7 glyphs, 3 digits 4×7 and
+  4 digits 3×7, always with an empty column between glyphs. `...` = measuring, `-` = unavailable. No Gbps, no upload.
+  Tooltip/window show the full value. The renderer draws on a 16, 20 or 24 px canvas (per-canvas layout table in
+  `TrayIconRenderer`) and enlarges it by a whole factor, centred; never go back to fractional nearest-neighbour scaling.
+- **Icon colour:** yellow `#FFD237`, or dark amber `#7A5200` only when HKCU `...\Themes\Personalize\SystemUsesLightTheme`
+  is a DWORD 1 (not `AppsUseLightTheme`; read only). The flag is cached: read at startup and on
+  `UserPreferenceChanged` / `DisplaySettingsChanged` / `TaskbarCreated`, never on the 1 s tick. Under High Contrast the
+  system `WindowText` colour replaces both (flag asked with `SystemParametersInfo`, same events, not WPF's cache).
+  The icon cache key is (text, size, theme, contrast colour); a failed push stays dirty and is retried.
+- **Single instance:** mutex `Local\NetworkDownloadTray` plus auto-reset event `...\NetworkDownloadTray.Show`; a second
+  launch signals the event (opened before the mutex, so no signal is lost) and exits. Double-click / keyboard select on
+  the tray icon and the bold `Open` item do the same as that signal.
 - **ICO output is golden-hashed** (`RendererTests.EncodedIcoMatchesGoldenHash`). Encoder refactors must keep
   bytes identical. Intentional glyph changes: re-capture only the affected hashes and say why in the comment.
+- **Window:** colours come only from `Themes\Dark.xaml` / `Themes\HighContrast.xaml` (same brush keys, merged by
+  `MainWindow.ApplyTheme`; control styles exist only in the dark one) via `DynamicResource`. Keep fixed grid columns'
+  `MinWidth` equal to `Width` (star columns would squeeze them) and column virtualization off (it mis-renders with star
+  columns). The size is clamped to the monitor work area; short windows compact, then scroll. Esc, the X button and
+  Minimize all go through `HideToTray`; filter and sort live as long as the window. Access keys require Alt
+  (`OnTextInput` swallows bare letters). Tab leaves the read-only grid in one step and enters it explicitly (`EnterGrid`;
+  `TabNavigation=Once` forgets recreated cells). View refreshes keep cell focus (nearest row if it left the view, the
+  filter if none is left). Without keyboard focus the restore waits until it returns: setting even logical focus then
+  makes WPF grab the Win32 focus. Fitting an existing window tolerates the 16 DIP overhang of snapped windows.
+- **Startup entry:** the HKCU Run value is shared with other copies; `IsEnabled()` is true only when it points at this EXE.
 - **Sampling:** interval stays 1 s. Session lock/disconnect pauses the timer; unlock resumes with a reset.
   **Suspend must only reset, never stop the timer** — `SystemEvents` does not report `PBT_APMRESUMEAUTOMATIC`,
   so a stopped timer might never restart. After any reset/override change the in-flight read is discarded
@@ -62,7 +82,8 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
 - **Hot-adapter fast path:** the reader tells `IHotAdapterProvider` which adapters are included; the provider polls only those
   with `GetIfEntry2` (by Luid, Guid re-checked) and does a full `GetIfTable2` read every 5 s, on `NetworkChange`/`Invalidate`,
   when the hot set changes, or on any anomaly (error, status not Up, counter going backwards, Guid mismatch, > 8 hot adapters).
-  Non-included adapters and a newly-Up adapter may therefore lag up to 5 s. When an adapter is *added* to the hot set on a partial
+  Non-included adapters and a newly-Up adapter may therefore lag up to 5 s (the Refresh button requests a full read
+  without resetting baselines). When an adapter is *added* to the hot set on a partial
   read, the reader re-reads (now full) in the same tick so no stale counter becomes a baseline. Keep it that way.
 - **Memory trim:** while the window is off screen (minimized start, hidden, or minimized to the taskbar)
   `MemoryTrimScheduler` (debounced 5 s, UI thread) runs a compacting GC and trims the working set (~100 MB → ~8 MB shown in Task Manager; private

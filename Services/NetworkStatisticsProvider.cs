@@ -48,6 +48,7 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider, IHot
     private long[] _bytes = [];
     private bool[] _found = [];
     private volatile bool _invalid = true;
+    private volatile bool _fullRequested;
     private int _seenGeneration;
     private long _enumeratedAt;
     private ulong _enumeratedSignature;
@@ -88,6 +89,8 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider, IHot
 
     public bool LastReadWasFull { get; private set; } = true;
 
+    public void RequestFullRead() => _fullRequested = true;
+
     public void SetHotAdapters(IReadOnlyCollection<string> ids)
     {
         lock (_gate)
@@ -114,6 +117,7 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider, IHot
     private IReadOnlyList<AdapterStatistics> ReadFull()
     {
         _fastValid = false;
+        _fullRequested = false;
         int error;
         IntPtr table;
         try { error = IpHelperApi.GetIfTable2(out table); }
@@ -162,7 +166,7 @@ public sealed class NetworkStatisticsProvider : INetworkStatisticsProvider, IHot
         }
     }
 
-    private bool CanReadFast() => _fastValid && !_hotDirty && !_invalid
+    private bool CanReadFast() => _fastValid && !_hotDirty && !_invalid && !_fullRequested
         && Generation() == _seenGeneration
         && _tick() - _lastFullAt < FullReadIntervalMs;
 

@@ -28,6 +28,7 @@ public class FastPathTests
             return LastReadWasFull && FullValues is not null ? FullValues : Values;
         }
         public void SetHotAdapters(IReadOnlyCollection<string> ids) { HotSets.Add([.. ids]); _dirty = true; }
+        public void RequestFullRead() => _dirty = true;
     }
 
     private sealed class PlainProvider : INetworkStatisticsProvider
@@ -74,6 +75,37 @@ public class FastPathTests
             Assert.True(Provider.LastReadWasFull);
             return result;
         }
+    }
+
+    [Fact]
+    public void RequestedFullReadHappensOnceBeforeTheInterval()
+    {
+        if (Host.Create() is not { } host) return;
+        host.Settle();
+        host.Provider.RequestFullRead();
+        int full = host.Provider.FullReadCount;
+        host.Provider.Read();
+        Assert.True(host.Provider.LastReadWasFull);
+        Assert.Equal(full + 1, host.Provider.FullReadCount);
+        host.Provider.Read();
+        Assert.Equal(full + 1, host.Provider.FullReadCount);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task RefreshAllReadsEveryAdapterWithoutResettingBaselines()
+    {
+        var provider = new HotProvider { Values = [Adapter("a", 0)], Partial = true };
+        double clock = 1;
+        using var monitor = new DownloadMonitorService(new NetworkSpeedReader(provider, () => clock));
+        await monitor.RefreshAsync();
+        clock = 2; provider.Values = [Adapter("a", 1_000_000)];
+        await monitor.RefreshAsync();
+        Assert.False(provider.LastReadWasFull);
+        clock = 3; provider.Values = [Adapter("a", 3_000_000)];
+        await monitor.RefreshAllAsync();
+        Assert.True(provider.LastReadWasFull);
+        Assert.False(monitor.Latest!.Snapshot.IsMeasuring);
+        Assert.Equal(16, monitor.Latest.Snapshot.MegabitsPerSecond, 3);
     }
 
     [Fact]

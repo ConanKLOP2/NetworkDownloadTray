@@ -42,6 +42,8 @@ public class AdapterRowTests
         var names = Track(row);
         row.Apply(Data with { Included = false, ExclusionReason = "Virtual adapter", SelectionMode = "Excluded" });
         Assert.False(row.Included);
-        Assert.Equal(["Included", "ExclusionReason", "SelectionMode"], names);
+        Assert.Equal(["Included", "ExclusionReason", "SelectionMode", "IncludedText", "AccessibleName"], names);
+        Assert.Equal("No", row.IncludedText);
+        Assert.Equal("Wi-Fi, excluded, Up", row.ToString());
     }
 }
