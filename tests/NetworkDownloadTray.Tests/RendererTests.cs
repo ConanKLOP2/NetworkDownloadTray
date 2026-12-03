@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using NetworkDownloadTray.Services;
@@ -46,17 +47,98 @@ public class RendererTests
     [Theory]
     [InlineData("0", 16, "8B5479FA26940DC4EB607A4E66EADE788EB01DD6783EBEFFB8B0D219B7C7D9DE")]
     [InlineData("46", 16, "589E4BFE4A892F13615B8AAB64D1A590C2D20754307EC8E7A7BE136D2208A9C6")]
-    [InlineData("403", 16, "A93759519C2108EB0C110E1E9BDCE1069699A6B7E74F7A3EFACB23974ADDB8D2")]
+    // 403@16 re-captured for the 4x7 three-digit font; 88@20 and 999@24 for the even-stroke 20/24 px layouts.
+    [InlineData("403", 16, "64E44E620FBE4D84D4B4BFF85FC476FF5794CEDEA6A323D77169485E542EEB1A")]
     [InlineData("9999", 16, "244D2561967468191D96A85B6D9351ED3B451154C8ECB399229890A3B8CE0016")]
     [InlineData("...", 16, "976FFC2FBF4E74591C12C2F60129E445BF154FA2F45E21E8AB3F1BE57968C1BC")]
     [InlineData("-", 16, "50288D5765296F994537906E448CFCA07B1B49316236D3281D77D2496FE288CB")]
-    [InlineData("88", 20, "937C97F7E6F54FA2F8B6A0BA0E630E94E6C0B951FC47F133B06BD78570ED70E3")]
-    [InlineData("999", 24, "5B02D23E180D3F996FBBD566BC0A9DE7F2B9C832B2D0F519CA41FC74DCE7B479")]
+    [InlineData("88", 20, "1204D7150A1B2A3D4964011A11FA85CBD2D696E60BB2643EF9614D82E454F8D2")]
+    [InlineData("999", 24, "A1585E6845AB79D6E4B0232D84315EAE6030EA8F5A5822D9F3DB4E60F8F89262")]
+    [InlineData("999", 20, "555DAFD151136A88A8B3D15E8720DCA66EF50F5EA8D237FE27C4B8532ADBD0F7")]
+    [InlineData("...", 20, "8CFF4377953D78EFA94293C32CD01DE5A8589CCB92EADBB60F5A6A0BA16F7626")]
+    [InlineData("...", 24, "7E4C61B837BE2B8E34DFEEF853EBDD8DCF1C3DA6A0A66FDF4A46336A7D222826")]
+    [InlineData("8888", 20, "426DB9C3F2C64905846A27A50D103859242DED8B6F0E1F4482E5EE30AEC51C74")]
+    [InlineData("8888", 24, "A5E64FFD11D9E868D080CC3CCC3A79C543A0EF822F5F08BFDF779A4E8983F968")]
     [InlineData("8888", 32, "24302F57B23B92D55B4CB25C621F8C84E498EB6173F5F3A2FAE29C1F92356B8F")]
     [InlineData("46", 48, "CD821327B0B24574B25ECD4F67EA285B9F42BCAA2779E628C0C1ED5CCCC6E910")]
     [InlineData("46", 64, "2395CCF91F07936EC6204E98C140A6A18D5257CF8632EBB5252C92E8BB6D8D68")]
     public void EncodedIcoMatchesGoldenHash(string text, int size, string sha256) =>
         Assert.Equal(sha256, Convert.ToHexString(SHA256.HashData(TrayIconRenderer.EncodeIco(text, size))));
+
+    // Light-taskbar variant: same pixels, dark amber instead of yellow.
+    [Theory]
+    [InlineData("46", 16, "D5A24327132F943753A1F929BE728BFB909BBF1658DCB628ED8BF4F0541BDC88")]
+    [InlineData("403", 16, "C75FE15A082B96939E75C820292D3FC9E39E1B5A76FCFD81442526F88624B847")]
+    [InlineData("9999", 16, "CEC10401BA9B295C057496D9A49401DDBC490401676EBDA6717E4AB3B23EE814")]
+    [InlineData("88", 20, "99C14604990D723153E69241BF6CB3F69EF08D4618E87F522837F6587609A197")]
+    [InlineData("999", 20, "DFFE2520186ACB49DAE73660182A96C5C1BCC84BBE3995958EFA7F7EDA4C3E92")]
+    [InlineData("999", 24, "109DD5E98A7DBD1BE9EF0650A51B582C0DDE753277AC465D876CC8A7ADC9C56A")]
+    [InlineData("8888", 32, "D63A2E7A33443B09BEAFA8DF67621FCE34502A03363EBB6A2A976C009FD3BC98")]
+    public void LightTaskbarIcoMatchesGoldenHash(string text, int size, string sha256) =>
+        Assert.Equal(sha256, Convert.ToHexString(SHA256.HashData(TrayIconRenderer.EncodeIco(text, size, lightTaskbar: true))));
+
+    [Fact]
+    public void ThreeDigitsAt16UseTheFourWideFontWithSpacing()
+    {
+        int[] expected = [0x318C, 0x4A52, 0x4A52, 0x318C, 0x4A52, 0x4A52, 0x318C];
+        bool[,] pixels = TrayIconRenderer.RenderPixels("888");
+        for (int y = 0; y < 16; y++)
+        {
+            int mask = 0;
+            for (int x = 0; x < 16; x++)
+                if (pixels[y, x]) mask |= 1 << x;
+            Assert.Equal(y is >= 5 and < 12 ? expected[y - 5] : 0, mask);
+        }
+    }
+
+    // (canvas, digits, font width x horizontal scale, gap, left edge) from the layout table.
+    [Theory]
+    [InlineData(16, 2, 5, 1, 2)] [InlineData(16, 3, 4, 1, 1)] [InlineData(16, 4, 3, 1, 0)]
+    [InlineData(20, 2, 8, 2, 1)] [InlineData(20, 3, 5, 2, 0)] [InlineData(20, 4, 4, 1, 0)]
+    [InlineData(24, 2, 10, 2, 1)] [InlineData(24, 3, 6, 2, 1)] [InlineData(24, 4, 5, 1, 0)]
+    public void GlyphsAreSeparatedByEmptyColumns(int size, int count, int glyphWidth, int gap, int left)
+    {
+        for (char digit = '0'; digit <= '9'; digit++)
+        {
+            bool[,] pixels = TrayIconRenderer.RenderPixels(new string(digit, count), size);
+            for (int i = 0; i < count; i++)
+            {
+                int start = left + i * (glyphWidth + gap);
+                Assert.True(Enumerable.Range(start, glyphWidth).Any(x => ColumnLit(pixels, x)), $"glyph {i} of {digit}");
+                if (i == 0) continue;
+                for (int x = start - gap; x < start; x++) Assert.False(ColumnLit(pixels, x), $"gap column {x} of {digit}");
+            }
+        }
+    }
+
+    private static bool ColumnLit(bool[,] pixels, int x) => Enumerable.Range(0, pixels.GetLength(0)).Any(y => pixels[y, x]);
+
+    // The canvas is enlarged by a whole factor and centred: 28 = 24 + a 2 px border, 36 = 16 x 2 + 2.
+    [Theory]
+    [InlineData(28, 24, 1, 2)] [InlineData(32, 16, 2, 0)] [InlineData(36, 16, 2, 2)] [InlineData(40, 20, 2, 0)]
+    [InlineData(48, 16, 3, 0)] [InlineData(64, 16, 4, 0)] [InlineData(19, 16, 1, 1)]
+    public void OtherSizesReplicateABaseCanvas(int size, int canvas, int factor, int offset)
+    {
+        bool[,] logical = TrayIconRenderer.RenderPixels("403", canvas), pixels = TrayIconRenderer.RenderPixels("403", size);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            int cx = x - offset, cy = y - offset;
+            bool inside = cx >= 0 && cy >= 0 && cx < canvas * factor && cy < canvas * factor;
+            Assert.Equal(inside && logical[cy / factor, cx / factor], pixels[y, x]);
+        }
+    }
+
+    [Fact]
+    public void EverySizeRendersEveryValidText()
+    {
+        string[] texts = ["0", "7", "11", "88", "100", "888", "1000", "8888", "9999", "...", "-"];
+        for (int size = 16; size <= 64; size++)
+            foreach (var text in texts)
+                Assert.Contains(true, TrayIconRenderer.RenderPixels(text, size).Cast<bool>());
+        foreach (var invalid in new[] { "", ".", "..", "--", "1.5", "-1", "a" })
+            Assert.Throws<ArgumentException>(() => TrayIconRenderer.RenderPixels(invalid));
+    }
 
     // Zero is a plain box: full outline, empty inside (no slash or dot).
     // Cells are in 16px logical coordinates: glyph rows start at y=5, "0" is centered at x=5, "1000" starts at x=0.

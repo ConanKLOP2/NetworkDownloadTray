@@ -16,6 +16,12 @@
 - [ ] Chạy EXE đã publish; kiểm tra Open/Exit, X, minimize.
 - [ ] Không có nền đen trên taskbar sáng/tối; đọc được 0, 46, 403, 1000.
 - [ ] 100%, 125%, 150%, 200% DPI; primary/secondary monitors.
+- [ ] Cửa sổ ở 150%/175%/200% nằm trọn trong vùng làm việc; kéo qua màn hình khác DPI vẫn đúng.
+- [ ] Bàn phím thật: Tab/Shift+Tab qua bảng, Shift+F10, Alt+chữ cái, Esc; Narrator đọc tên dòng và badge.
+- [ ] Bật Windows High Contrast khi app đang chạy: cửa sổ đổi màu và còn đọc được; icon tray đổi sang màu chữ hệ thống (thử cả theme đen và trắng).
+- [ ] Snap cửa sổ nửa màn hình rồi nhấp đúp icon tray: cửa sổ giữ nguyên vị trí và kích thước.
+- [ ] Đổi theme taskbar sáng/tối khi app đang chạy (cả lúc khóa phiên rồi mở lại): icon đổi màu ngay.
+- [ ] Nhấp đúp và Enter (Win+B) trên icon tray mở cửa sổ; chạy EXE lần hai đưa cửa sổ đang chạy lên trước.
 - [ ] Sleep/resume: mẫu đầu đo lại, không spike, icon vẫn hoạt động.
 - [ ] Restart Explorer: icon tự xuất hiện trở lại.
 - [ ] Wi-Fi/Ethernet/VPN đổi trạng thái: không đếm trùng, không cộng counter lịch sử.

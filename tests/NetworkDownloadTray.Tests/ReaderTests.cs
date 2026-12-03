@@ -54,11 +54,11 @@ public class ReaderTests
             new("lan","Ethernet","Realtek LAN",NetworkInterfaceType.Ethernet,OperationalStatus.Up,100),
             new("vpn","VPN","Virtual Ethernet",NetworkInterfaceType.Ethernet,OperationalStatus.Up,100)];
         var result = reader.ReadWithDiagnostics();
-        Assert.Equal("2 active adapters", result.Snapshot.AdapterDescription);
+        Assert.Equal("2 included adapters", result.Snapshot.AdapterDescription);
         Assert.All(result.Diagnostics, x => Assert.Equal("Automatic", x.SelectionMode));
         reader.ConfigureAdapters(new Dictionary<string, bool> { ["wifi"] = false, ["vpn"] = true });
         result = reader.ReadWithDiagnostics();
-        Assert.Equal("2 active adapters", result.Snapshot.AdapterDescription);
+        Assert.Equal("2 included adapters", result.Snapshot.AdapterDescription);
         Assert.Equal(["Exclude", "Automatic", "Include"], result.Diagnostics.Select(x => x.SelectionMode));
         reader.ConfigureAdapters(new Dictionary<string, bool> { ["lan"] = false });
         result = reader.ReadWithDiagnostics();

@@ -24,6 +24,19 @@ public class StartupTests
     }
 
     [Theory]
+    [InlineData(@"""C:\Apps\NetworkDownloadTray.exe""", true)]
+    [InlineData(@"""c:\apps\networkdownloadtray.EXE"" --minimized", true)]
+    [InlineData(@"C:\Apps\NetworkDownloadTray.exe", true)]
+    [InlineData(@"""C:\Other\ndt-rust-tray.exe""", false)]
+    [InlineData("   ", false)]
+    [InlineData(null, false)]
+    public void OnlyAnEntryForThisExeCountsAsEnabled(string? command, bool expected)
+    {
+        var service = new WindowsStartupService(new Store { Command = command }, () => @"C:\Apps\NetworkDownloadTray.exe", _ => true);
+        Assert.Equal(expected, service.IsEnabled());
+    }
+
+    [Theory]
     [InlineData(@"C:\Program Files\dotnet\dotnet.exe", true)]
     [InlineData(@"C:\missing.exe", false)]
     [InlineData("relative.exe", true)]

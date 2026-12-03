@@ -6,14 +6,20 @@
 
 - Mở cửa sổ để xem tốc độ, adapter được tính và cấu hình.
 - Minimize to Tray hoặc nút X: ẩn cửa sổ khi tray đã sẵn sàng.
-- Chuột phải icon → Open / Exit.
+- Nhấp đúp icon tray (hoặc chọn bằng bàn phím) để mở cửa sổ.
+- Chuột phải icon → Open (mục mặc định, in đậm) / Exit.
+- Esc cũng ẩn xuống tray; filter và cột đang sắp được giữ khi mở lại trong cùng phiên chạy.
+- Phím tắt: Alt+F (filter), Alt+R (Refresh), Alt+C (Copy selected), Alt+W / Alt+M / Alt+D (ba tùy chọn),
+  Alt+T (Minimize to Tray), Alt+X (Exit). Trong bảng, phím mũi tên đi giữa các ô, Tab rời bảng.
+- Cửa sổ tự thu theo vùng làm việc của màn hình; khi thấp thì gọn lại và cuộn dọc. Theo Windows High Contrast.
 - Khi tray chưa tạo được, cửa sổ được giữ mở; trạng thái và log giúp chẩn đoán.
-- Ứng dụng chỉ cho một instance trong mỗi Windows session.
+- Ứng dụng chỉ cho một instance trong mỗi Windows session; chạy lần hai sẽ mở cửa sổ của instance đang chạy.
 
 ## Adapter
 
-Bảng hiển thị Included, Name, Mode, Type, Status, Description, Received bytes, Reason, ID.
-Chọn dòng rồi chuột phải:
+Bảng hiển thị Included (Yes/No), Name, Status, Mode, Reason, Description, Type, Received bytes, Adapter ID.
+Chữ bị cắt có dấu ba chấm, rê chuột để xem đầy đủ.
+Chọn dòng rồi chuột phải (hoặc Shift+F10); mục đang áp dụng có dấu check:
 
 - Include: đưa adapter này vào tổng download nếu đang Up và có counter hợp lệ.
 - Exclude: bỏ adapter này.
@@ -29,7 +35,9 @@ Filter All/Included/Excluded và Copy selected giúp kiểm tra ID/driver.
 
 ## Settings và startup
 
-- Start with Windows: đăng ký HKCU Run cho EXE hiện tại, không cần Administrator.
+- Start with Windows: đăng ký HKCU Run cho EXE hiện tại, không cần Administrator. Ô chỉ được tick khi mục Run trỏ tới
+  đúng EXE này; nếu đang đăng ký cho bản khác (ví dụ bản Rust, dùng chung giá trị Run và settings) cửa sổ ghi rõ,
+  tick để chuyển sang bản này.
 - Start minimized to tray: lần mở sau ẩn cửa sổ nếu đăng ký tray thành công.
 - Show adapter diagnostics: bật/tắt bảng.
 
@@ -44,11 +52,12 @@ có thể xóa hai thư mục riêng của app nếu không cần.
 
 ## Pixel icon
 
-Giữ chữ số pixel custom theo kiểu đã chọn, canvas logic 16×16, vàng trên nền trong suốt.
-Render theo kích thước small icon tương ứng DPI primary taskbar. Màn hình phụ có DPI khác
+Giữ chữ số pixel custom theo kiểu đã chọn trên nền trong suốt: vàng trên taskbar tối, hổ phách đậm trên taskbar sáng
+(theo `SystemUsesLightTheme`, đổi theme thì icon đổi ngay); khi bật High Contrast, chữ số dùng màu chữ của hệ thống. Vẽ trên canvas 16, 20 hoặc 24 px rồi phóng theo hệ số
+nguyên nên các nét dày đều nhau. Render theo kích thước small icon tương ứng DPI primary taskbar. Màn hình phụ có DPI khác
 cần kiểm tra thực tế. Không ghi file ICO tạm.
 
-1–3 chữ số dùng glyph 5×7; 4 chữ số dùng 3×7 để không bị cắt.
+Ở 16 px: 1–2 chữ số dùng glyph 5×7, 3 chữ số dùng 4×7, 4 chữ số dùng 3×7, giữa các chữ số luôn có một cột trống.
 Icon giới hạn 9999 Mbps; tooltip và cửa sổ giữ số đầy đủ. `...` nghĩa là lấy mốc;
 `-` nghĩa là không có dữ liệu. Không đổi sang Gbps hoặc thêm upload.
 
