@@ -103,9 +103,7 @@ public class DesktopIntegrationTests
         Assert.Equal(1, grid.SelectedIndex);
         Assert.Same(grid.Columns[2], grid.CurrentCell.Column);
         FocusCell(grid, 1, 2);
-        var tab = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Tab) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
-        ((UIElement)Keyboard.FocusedElement).RaiseEvent(tab);
-        Assert.True(tab.Handled);
+        Assert.True(PreviewTab(window, (UIElement)Keyboard.FocusedElement, shift: false));
         Assert.Same(Named<CheckBox>(window, "AutoStartCheckBox"), Keyboard.FocusedElement);
         // Tabbing back in lands inside the grid, and Shift+Tab leaves it backwards in one step.
         Assert.True(Named<CheckBox>(window, "AutoStartCheckBox").MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous)));
@@ -149,16 +147,18 @@ public class DesktopIntegrationTests
         window.FitToWorkArea(new Rect(0, 0, 3000, 2000));
         Assert.Equal(650, window.MinHeight);
         // A snapped window overhangs by its invisible resize border and is left alone, except when first created.
-        var work = new Rect(-20000, 0, 1600, 900);
-        window.Left = -20007; window.Top = 0; window.Width = 814; window.Height = 907;
+        // The sizes stay small: Windows limits a window to the real screen, which is only 768 px high on CI.
+        var work = new Rect(-20000, 0, 900, 600);
+        window.Left = -20007; window.Top = 0; window.Width = 814; window.Height = 607;
         window.FitToWorkArea(work);
-        Assert.Equal((-20007d, 0d, 814d, 907d), (window.Left, window.Top, window.Width, window.Height));
-        window.Height = 1000;
+        Assert.Equal((-20007d, 0d, 814d, 607d), (window.Left, window.Top, window.Width, window.Height));
+        window.Height = 700;
         window.FitToWorkArea(work);
-        Assert.Equal((-20007d, 0d, 814d, 900d), (window.Left, window.Top, window.Width, window.Height));
-        window.Height = 907;
+        Assert.Equal((-20007d, 0d, 814d, 600d), (window.Left, window.Top, window.Width, window.Height));
+        window.Height = 607;
         window.FitToWorkArea(work, creating: true);
-        Assert.Equal(900, window.Height);
+        Assert.Equal(600, window.Height);
+        window.FitToWorkArea(new Rect(0, 0, 3000, 2000));
         window.Width = 800; window.Height = 650;
         window.UpdateLayout();
         Assert.Equal(24, grid.RowHeight);
@@ -313,8 +313,7 @@ public class DesktopIntegrationTests
                 monitor.SampleUpdated += (_, sample) => tray.Update(sample.Snapshot);
                 tray.Update(new(0, "Test adapter", true, true));
                 Assert.True(tray.IsCreated, tray.Error);
-                window.Show();
-                app.Dispatcher.BeginInvoke(new Action(async () =>
+                window.Show();                app.Dispatcher.BeginInvoke(new Action(async () =>
                 {
                     try
                     {
