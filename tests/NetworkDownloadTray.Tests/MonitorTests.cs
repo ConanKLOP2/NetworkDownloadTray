@@ -153,6 +153,26 @@ public class MonitorTests
         Assert.False(monitor.IsSampling);
     });
 
+    [Fact]
+    public void ConnectDoesNotResumeWhileStillLocked() => RunOnDispatcher(async () =>
+    {
+        var provider = new BlockingProvider();
+        using var monitor = new DownloadMonitorService(new NetworkSpeedReader(provider, () => 1));
+        monitor.Start();
+        monitor.OnSessionLocked();
+        monitor.OnSessionDisconnected();
+        monitor.OnSessionConnected();
+        Assert.False(monitor.IsSampling);
+        monitor.OnSessionUnlocked();
+        Assert.True(monitor.IsSampling);
+        monitor.OnSessionDisconnected();
+        monitor.OnSessionUnlocked();
+        Assert.False(monitor.IsSampling);
+        monitor.OnSessionConnected();
+        Assert.True(monitor.IsSampling);
+        await Task.CompletedTask;
+    });
+
     private static async Task WaitFor(Func<bool> condition)
     {
         var watch = Stopwatch.StartNew();
