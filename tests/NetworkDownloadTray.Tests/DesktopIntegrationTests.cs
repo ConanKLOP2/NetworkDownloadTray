@@ -89,6 +89,16 @@ public class DesktopIntegrationTests
                         window.ShowFromTray();
                         Assert.True(window.IsVisible);
                         Assert.Equal("80 Mbps", ((TextBlock)window.FindName("SpeedText")).Text);
+                        // Minimized keeps IsVisible true but must not update the UI; restoring catches up at once.
+                        window.WindowState = WindowState.Minimized;
+                        Assert.True(window.IsVisible);
+                        clock++; provider.Bytes += 20_000_000;
+                        await monitor.RefreshAsync();
+                        Assert.Equal("80 Mbps", ((TextBlock)window.FindName("SpeedText")).Text);
+                        window.WindowState = WindowState.Normal;
+                        Assert.Equal("160 Mbps", ((TextBlock)window.FindName("SpeedText")).Text);
+                        clock++; provider.Bytes += 10_000_000;
+                        await monitor.RefreshAsync();
                         window.UpdateLayout();
                         string? output = Environment.GetEnvironmentVariable("NDT_TEST_ARTIFACTS");
                         if (output != null)

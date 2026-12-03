@@ -1,6 +1,9 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
+// Every P/Invoke in this assembly targets a Windows DLL; never probe the app folder (iphlpapi is not a KnownDLL).
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace NetworkDownloadTray.Services.Native;
 
 internal static class IpHelperApi

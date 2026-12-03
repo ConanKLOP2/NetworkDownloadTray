@@ -206,3 +206,13 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Bản Rust: repo riêng `ConanKLOP2/NetworkDownloadTray-rs` (settings.json dùng chung định dạng, tự khởi động, override adapter, cửa sổ chẩn đoán Win32, khóa phiên/suspend, đường nhanh `GetIfEntry2`; 76 test). Máy dev đang chạy bản Rust; chưa có bản thay thế chính thức cho .NET.
 - Vấn đề còn lại: kiểm tra desktop thật (icon, DPI, sleep/wake, Explorer khởi động lại) vẫn mở cho cả hai bản; số đo Rust bản đầy đủ chưa so lại được với .NET do có bản .NET khác giữ mutex.
 - Bước tiếp theo: chạy `RELEASE_CHECKLIST.md` trên desktop thật.
+
+## 2026-12-03 — R4 — Hardening bảo mật và cửa sổ thu nhỏ
+
+- Mục tiêu: sửa các phát hiện đã kiểm chứng từ đợt đánh giá bảo mật và tối ưu.
+- Files thay đổi: `Services/SettingsService.cs`, `Services/AppLog.cs`, `Services/Native/IpHelperApi.cs`, `MainWindow.xaml.cs`, `.github/workflows/ci.yml`, `.github/dependabot.yml` (mới), tests (`SettingsServiceTests`, `DesktopIntegrationTests` mở rộng; `AppLogTests` mới), `AGENTS.md`, `RELEASE_CHECKLIST.md`.
+- Thay đổi chính: đọc settings thất bại thì từ chối ghi đè cho tới khi đọc lại được (khởi động lại app); log giới hạn 5 s theo từng operation, test ghi log vào thư mục tạm; mọi P/Invoke của app chỉ tìm DLL trong System32; cửa sổ thu nhỏ ngừng cập nhật UI và được trim như khi ẩn; CI ghim action theo SHA, `persist-credentials: false`; thêm Dependabot.
+- Kiểm tra đã chạy: `dotnet build -c Release --no-incremental -warnaserror` 0 warning; `dotnet test -c Release` 98 passed, 0 failed, 1 skipped có chủ đích; harness ngoài repo (`App` dẫn xuất không chạy startup thật, 3 vòng x 30 s mỗi trạng thái, bản trước và sau chạy song song).
+- Kết quả (thu nhỏ, trước → sau): cấp phát 6,1–10,7 → 3,6–3,8 KB/s; working set 45–117 → 13–22 MB; CPU 1,0–16,0 → 1,0–5,7 ms/s (nhiễu mạnh, không dùng để kết luận).
+- Vấn đề còn lại: chưa bấm nút thu nhỏ thật trên desktop; chưa miễn trừ hẹp hơn cho NU1903/NU1904 (cần chủ repo quyết định); Secret scanning, Push protection, Dependabot alerts phải do chủ repo bật; CI mới chưa chạy trên GitHub.
+- Bước tiếp theo: tạo PR khi người dùng yêu cầu.
