@@ -51,14 +51,25 @@ public partial class MainWindow : Window
         _monitor.SpeedUpdated += MonitorSpeedUpdated;
         _monitor.DiagnosticsUpdated += MonitorDiagnosticsUpdated;
         Loaded += (_, _) => RefreshVisibleState();
-        IsVisibleChanged += (_, _) =>
-        {
-            var app = Application.Current as App;
-            if (IsVisible) { app?.CancelTrim(); RefreshVisibleState(); }
-            else app?.RequestTrim();
-        };
+        IsVisibleChanged += (_, _) => OnScreenStateChanged();
         _loading = false;
         UpdateStartupStatus();
+    }
+
+    // WPF keeps IsVisible true while minimized, so that state needs its own check.
+    private bool IsOnScreen => IsVisible && WindowState != WindowState.Minimized;
+
+    private void OnScreenStateChanged()
+    {
+        var app = Application.Current as App;
+        if (IsOnScreen) { app?.CancelTrim(); RefreshVisibleState(); }
+        else app?.RequestTrim();
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        OnScreenStateChanged();
     }
 
     private void RefreshVisibleState()
@@ -74,7 +85,7 @@ public partial class MainWindow : Window
 
     private void MonitorDiagnosticsUpdated(object? sender, IReadOnlyList<NetworkAdapterDiagnostic> diagnostics)
     {
-        if (!IsVisible || !_settings.ShowDiagnostics || AdapterGrid.ContextMenu?.IsOpen == true ||
+        if (!IsOnScreen || !_settings.ShowDiagnostics || AdapterGrid.ContextMenu?.IsOpen == true ||
             DateTime.UtcNow - _lastRefresh < TimeSpan.FromSeconds(5)) return;
         _lastRefresh = DateTime.UtcNow;
         var existing = _rows.ToDictionary(x => x.Id);
@@ -194,7 +205,7 @@ public partial class MainWindow : Window
 
     private void MonitorSpeedUpdated(object? sender, DownloadSpeedSnapshot snapshot)
     {
-        if (!IsVisible) return;
+        if (!IsOnScreen) return;
         SpeedText.Text = snapshot.IsMeasuring ? "Measuring..." : snapshot.IsAvailable
             ? $"{DownloadSpeedCalculator.FormatMegabits(snapshot.MegabitsPerSecond)} Mbps" : "Unavailable";
         AdapterText.Text = snapshot.AdapterDescription;

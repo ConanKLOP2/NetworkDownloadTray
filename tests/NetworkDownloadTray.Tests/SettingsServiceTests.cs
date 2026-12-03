@@ -26,6 +26,34 @@ public class SettingsServiceTests
     }
 
     [Fact]
+    public void LockedFileAtLoadIsNeverOverwritten()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string file = Path.Combine(directory, "settings.json");
+        try
+        {
+            var service = new SettingsService(file);
+            service.Save(new AppSettings { StartMinimizedToTray = true, AdapterOverrides = new() { ["adapter-id"] = false } });
+            byte[] before = File.ReadAllBytes(file);
+            AppSettings defaults;
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+                defaults = service.Load();
+            Assert.Empty(defaults.AdapterOverrides);
+
+            // The lock is gone, but the in-memory settings are still defaults.
+            Assert.Throws<IOException>(() => service.Save(defaults));
+            Assert.Equal(before, File.ReadAllBytes(file));
+            Assert.Single(Directory.GetFiles(directory));
+
+            AppSettings reloaded = service.Load();
+            Assert.False(reloaded.AdapterOverrides["adapter-id"]);
+            service.Save(reloaded);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
     public void CorruptFileIsBackedUpAndDefaultsReturned()
     {
         string directory = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTests", Guid.NewGuid().ToString("N"));

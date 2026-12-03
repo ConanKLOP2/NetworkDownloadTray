@@ -11,8 +11,12 @@ public sealed class SettingsService
     public SettingsService(string? filePath = null) => _filePath = Path.GetFullPath(filePath ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NetworkDownloadTray", "settings.json"));
 
+    // Set when the file exists but could not be read: the caller then holds defaults that must not replace it.
+    private bool _loadFailed;
+
     public AppSettings Load()
     {
+        _loadFailed = false;
         try
         {
             if (!File.Exists(_filePath)) return new AppSettings();
@@ -29,6 +33,7 @@ public sealed class SettingsService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLog.Error("Load settings", ex);
+            _loadFailed = true;
             return new AppSettings();
         }
     }
@@ -41,6 +46,8 @@ public sealed class SettingsService
 
     public void Save(AppSettings settings)
     {
+        if (_loadFailed) throw new IOException("The settings file could not be read, so saving is disabled to keep it intact. " +
+            "Restart Network Download Tray and try again.");
         Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
         string temporary = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try

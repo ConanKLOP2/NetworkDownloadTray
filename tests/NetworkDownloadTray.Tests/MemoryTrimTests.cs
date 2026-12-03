@@ -15,21 +15,22 @@ public class MemoryTrimTests
     public void RequestsAreDebouncedAndCancelable() => RunOnDispatcher(async () =>
     {
         int calls = 0;
-        var scheduler = new MemoryTrimScheduler(TimeSpan.FromMilliseconds(200), () => calls++);
+        // Wide margins: on a loaded machine a delay can overshoot by a few hundred milliseconds.
+        var scheduler = new MemoryTrimScheduler(TimeSpan.FromMilliseconds(1000), () => calls++);
         scheduler.Request();
-        await Task.Delay(120);
-        scheduler.Request(); // restarts the delay: nothing may run before ~320 ms after the first request
-        await Task.Delay(120);
+        await Task.Delay(600);
+        scheduler.Request(); // restarts the delay: nothing may run before ~1600 ms after the first request
+        await Task.Delay(600);
         Assert.Equal(0, calls);
         Assert.True(scheduler.IsPending);
         await WaitFor(() => calls == 1);
-        await Task.Delay(400);
+        await Task.Delay(1300);
         Assert.Equal(1, calls); // one trim for two requests, and it does not repeat
         Assert.False(scheduler.IsPending);
 
         scheduler.Request();
         scheduler.Cancel();
-        await Task.Delay(400);
+        await Task.Delay(1300);
         Assert.Equal(1, calls);
         Assert.Equal(1, scheduler.TrimCount);
     });

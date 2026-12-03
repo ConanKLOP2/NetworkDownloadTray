@@ -32,3 +32,4 @@
 4. Kiểm tra desktop ở trên rồi mới phân phối.
 5. Nếu chưa tải được runtime, chỉ phân phối portable và ghi rõ cần .NET Desktop Runtime 10 x64.
 6. Installer/signing không được thực hiện trong phiên này; release hiện là folder/zip.
+7. Bản win-x64 đóng gói cố định .NET runtime: sau mỗi bản vá .NET hằng tháng, cập nhật SDK trước, publish lại, kiểm tra phiên bản runtime pack; nếu phân phối thì công bố kèm SHA-256 của file phát hành.
