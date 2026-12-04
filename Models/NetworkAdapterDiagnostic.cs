@@ -6,5 +6,4 @@ public sealed record NetworkAdapterDiagnostic(string Name, string Description, N
 {
     public string Id { get; init; } = string.Empty;
     public string SelectionMode { get; init; } = "Automatic";
-    public string DisplayText => $"{(Included ? "[INCLUDE]" : "[EXCLUDE]")}  {Name} | Type: {Type} | Status: {Status}\n    {Description} | BytesReceived: {BytesReceived?.ToString() ?? "N/A"}" + (string.IsNullOrEmpty(ExclusionReason) ? string.Empty : $" | Reason: {ExclusionReason}");
 }

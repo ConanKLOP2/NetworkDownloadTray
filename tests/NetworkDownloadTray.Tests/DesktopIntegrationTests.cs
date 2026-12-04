@@ -17,34 +17,40 @@ using NetworkDownloadTray.Services;
 
 namespace NetworkDownloadTray.Tests;
 
-public class DesktopIntegrationTests
+public partial class DesktopIntegrationTests
 {
     private sealed class TestTray : ITrayIconService
     {
-        public bool IsCreated => true;
-        public string? Error => null;
+        public bool IsCreated { get; set; } = true;
+        public string? Error { get; set; }
         public int PixelSize => 16;
         public void Update(DownloadSpeedSnapshot snapshot) { }
         public void Dispose() { }
     }
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern uint RegisterWindowMessage(string message);
-    [DllImport("user32.dll")]
-    private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
     [DllImport("user32.dll")]
     private static extern IntPtr SetFocus(IntPtr window);
     [DllImport("user32.dll")]
     private static extern bool SetKeyboardState(byte[] state);
 
+    // In-memory stand-in for the Run value. Writes are refused unless a test section allows them.
     private sealed class Store : IStartupStore
     {
-        public string? Read() => null;
-        public void Write(string? command) => throw new InvalidOperationException("Smoke test must not change startup.");
+        public string? Command;
+        public bool Writable;
+        public int Writes;
+        public string? Read() => Command;
+        public void Write(string? command)
+        {
+            Writes++;
+            if (!Writable) throw new UnauthorizedAccessException("Smoke test must not change startup.");
+            Command = command;
+        }
     }
     private sealed class Provider : INetworkStatisticsProvider
     {
         public long Bytes = 1_000_000;
-        public IReadOnlyList<AdapterStatistics> Read() =>
+        public bool Fail;
+        public IReadOnlyList<AdapterStatistics> Read() => Fail ? throw new NetworkInformationException() :
         [
             new("wifi-id", "Wi-Fi", "Intel Wireless (test)", NetworkInterfaceType.Wireless80211, OperationalStatus.Up, Bytes),
             new("virtual-id", "vEthernet", "Hyper-V Virtual Ethernet", NetworkInterfaceType.Ethernet, OperationalStatus.Up, Bytes),
@@ -67,7 +73,7 @@ public class DesktopIntegrationTests
         return cell;
     }
 
-    private static void AssertWindowBehaviour(MainWindow window, DownloadMonitorService monitor)
+    private static void AssertWindowBehaviour(MainWindow window)
     {
         var grid = Named<DataGrid>(window, "AdapterGrid");
         var filter = Named<ComboBox>(window, "AdapterFilterBox");
@@ -205,7 +211,8 @@ public class DesktopIntegrationTests
         {
             monitor.ConfigureAdapters(overrides);
             tick();
-            await monitor.RefreshAsync();
+            // RefreshAll waits out a read in progress; RefreshAsync would silently skip this one.
+            await monitor.RefreshAllAsync();
         }
 
         // Both ways into the grid still work after view refreshes have recreated its cells.
@@ -244,10 +251,11 @@ public class DesktopIntegrationTests
         Assert.False(grid.IsKeyboardFocusWithin);
         await Override(new());
         // The Refresh button applies the change at once, without waiting out the 5 s grid throttle.
-        Named<Button>(window, "RefreshButton").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         var changed = grid.Items.Cast<AdapterRow>().Single(x => x.Name == "vEthernet");
-        for (int i = 0; i < 100 && changed.Included; i++) await System.Threading.Tasks.Task.Delay(20);
-        Assert.False(changed.Included);
+        Assert.True(changed.Included); // the throttle clock stands still, so only the button can apply the change
+        Click(window, "RefreshButton");
+        await Until(() => !changed.Included, "Refresh did not apply the override change");
+        await monitor.RefreshAllAsync(); // lets the button's own read finish before the next step
         Assert.Null(Keyboard.FocusedElement); // the view refresh must not take the focus back
         SetFocus(handle);
         await Dispatcher.Yield(DispatcherPriority.Background);
@@ -294,7 +302,8 @@ public class DesktopIntegrationTests
     public void WindowResumeHideReopenAndExitSmoke()
     {
         Exception? failure = null;
-        var thread = new Thread(() =>
+        string step = "start";
+        RunOnPrivateDesktop(() =>
         {
             Application? app = null;
             DownloadMonitorService? monitor = null;
@@ -310,13 +319,16 @@ public class DesktopIntegrationTests
                 string path = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTest-" + Guid.NewGuid() + ".json");
                 window = new MainWindow(monitor, new AppSettings(), new SettingsService(path), tray,
                     new WindowsStartupService(new Store()));
+                Isolate(window);
                 monitor.SampleUpdated += (_, sample) => tray.Update(sample.Snapshot);
                 tray.Update(new(0, "Test adapter", true, true));
                 Assert.True(tray.IsCreated, tray.Error);
-                window.Show();                app.Dispatcher.BeginInvoke(new Action(async () =>
+                window.Show();
+                app.Dispatcher.BeginInvoke(new Action(async () =>
                 {
                     try
                     {
+                        step = "sampling and hide/show";
                         await monitor.RefreshAsync();
                         clock = 2; provider.Bytes += 10_000_000;
                         await monitor.RefreshAsync();
@@ -356,16 +368,30 @@ public class DesktopIntegrationTests
                             using var file = File.Create(Path.Combine(output, "window-smoke.png"));
                             encoder.Save(file);
                         }
-                        AssertWindowBehaviour(window, monitor);
+                        step = "static window invariants";
+                        AssertGridColumnInvariants(window);
+                        AssertThemeBrushKeys();
+                        step = "keyboard, layout and theme";
+                        AssertWindowBehaviour(window);
+                        step = "late window";
                         // Lazy startup path: a window first built after sampling began shows the latest sample on first open.
                         var late = new MainWindow(monitor, new AppSettings(), new SettingsService(path), tray,
                             new WindowsStartupService(new Store()));
+                        Isolate(late);
                         late.ShowFromTray();
                         Assert.Equal("80 Mbps", ((TextBlock)late.FindName("SpeedText")).Text);
                         Assert.Equal(3, ((DataGrid)late.FindName("AdapterGrid")).Items.Count);
                         late.Close();
+                        step = "focus across membership changes";
                         await AssertFocusSurvivesMembershipChanges(window, monitor, () => clock++);
+                        step = "no adapter state";
                         await AssertNoAdapterState(window, monitor, () => clock++);
+                        window.Hide();
+                        step = "menu and checkboxes";
+                        await AssertSettingsInteractions(monitor, () => clock++);
+                        step = "window states";
+                        await AssertWindowStates(monitor, provider, () => clock++);
+                        step = "shutdown";
                         app.Shutdown();
                     }
                     catch (Exception ex) { failure = ex; app.Shutdown(); }
@@ -374,10 +400,8 @@ public class DesktopIntegrationTests
             }
             catch (Exception ex) { failure = ex; }
             finally { monitor?.Dispose(); tray?.Dispose(); }
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "Desktop smoke test did not exit.");
+            // Generous: a normal run takes seconds, but a heavily loaded machine can be many times slower.
+        }, TimeSpan.FromMinutes(3), () => $"Desktop smoke test did not exit (last step: {step}).");
         if (failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 }

@@ -30,11 +30,18 @@ public partial class MainWindow : Window
     private bool _highContrast;
     private GridFocus? _pendingFocus;
 
+    // Test seams: the grid throttle clock, the dialogs and the trim requests that follow the window state.
+    internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
+    internal Action<string, string> ShowMessage { get; set; }
+    internal IMemoryTrim? Trim { get; set; } = Application.Current as App;
+
     public MainWindow(DownloadMonitorService monitor, AppSettings settings, SettingsService settingsService,
         ITrayIconService tray, WindowsStartupService startup)
     {
         _monitor = monitor; _settings = settings; _settingsService = settingsService;
         _tray = tray; _startup = startup;
+        // An empty caption means the plain dialog, shown without naming an owner.
+        ShowMessage = (text, caption) => _ = caption.Length == 0 ? MessageBox.Show(text) : MessageBox.Show(this, text, caption);
         InitializeComponent();
         ApplyTheme(SystemParameters.HighContrast);
         SystemParameters.StaticPropertyChanged += SystemParametersChanged;
@@ -78,9 +85,8 @@ public partial class MainWindow : Window
 
     private void OnScreenStateChanged()
     {
-        var app = Application.Current as App;
-        if (IsOnScreen) { app?.CancelTrim(); RefreshVisibleState(); }
-        else app?.RequestTrim();
+        if (IsOnScreen) { Trim?.CancelTrim(); RefreshVisibleState(); }
+        else Trim?.RequestTrim();
     }
 
     protected override void OnStateChanged(EventArgs e)
@@ -172,8 +178,8 @@ public partial class MainWindow : Window
     private void MonitorDiagnosticsUpdated(object? sender, IReadOnlyList<NetworkAdapterDiagnostic> diagnostics)
     {
         if (!IsOnScreen || !_settings.ShowDiagnostics || AdapterGrid.ContextMenu?.IsOpen == true ||
-            DateTime.UtcNow - _lastRefresh < TimeSpan.FromSeconds(5)) return;
-        _lastRefresh = DateTime.UtcNow;
+            UtcNow() - _lastRefresh < TimeSpan.FromSeconds(5)) return;
+        _lastRefresh = UtcNow();
         var focus = CaptureGridFocus(); // before any row goes away
         var existing = _rows.ToDictionary(x => x.Id);
         var ids = diagnostics.Select(x => x.Id).ToHashSet();
@@ -331,7 +337,7 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             AppLog.Error("Save settings", ex);
-            MessageBox.Show(this, ex.Message, "Could not save settings");
+            ShowMessage(ex.Message, "Could not save settings");
             return false;
         }
     }
@@ -364,7 +370,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            MessageBox.Show(this, ex.Message, "Could not change Windows startup");
+            ShowMessage(ex.Message, "Could not change Windows startup");
             _loading = true;
             AutoStartCheckBox.IsChecked = _settings.AutoStartWithWindows;
             _loading = false;
@@ -439,7 +445,7 @@ public partial class MainWindow : Window
     {
         if (AdapterGrid.SelectedItem is not AdapterRow row) return;
         try { Clipboard.SetText($"{row.Id}\n{row.Name}\n{row.Description}\n{row.Type} / {row.Status}\nMode: {row.SelectionMode}\n{row.ExclusionReason}"); }
-        catch (System.Runtime.InteropServices.COMException ex) { MessageBox.Show(this, ex.Message, "Clipboard busy"); }
+        catch (System.Runtime.InteropServices.COMException ex) { ShowMessage(ex.Message, "Clipboard busy"); }
     }
 
     private void MonitorSpeedUpdated(object? sender, DownloadSpeedSnapshot snapshot)
@@ -477,7 +483,7 @@ public partial class MainWindow : Window
     private void HideToTray()
     {
         if (_tray.IsCreated) Hide();
-        else MessageBox.Show(this, "Tray is unavailable. The window will stay open so you can control the app.");
+        else ShowMessage("Tray is unavailable. The window will stay open so you can control the app.", string.Empty);
     }
 
     public void ShowFromTray()

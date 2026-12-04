@@ -25,6 +25,98 @@ public class SettingsServiceTests
         finally { Directory.Delete(target); Directory.Delete(directory); }
     }
 
+    // Users' existing settings live here. Only the path is read: nothing touches the real file.
+    [Fact]
+    public void DefaultFileIsInTheRoamingProfile() => Assert.Equal(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NetworkDownloadTray", "settings.json"),
+        new SettingsService().FilePath);
+
+    // A fresh install has no settings folder yet.
+    [Fact]
+    public void SaveCreatesTheMissingFolder() => InTemporaryDirectory((directory, _) =>
+    {
+        string file = Path.Combine(directory, "new", "nested", "settings.json");
+        new SettingsService(file).Save(new AppSettings { StartMinimizedToTray = true });
+        Assert.True(new SettingsService(file).Load().StartMinimizedToTray);
+    });
+
+    [Fact]
+    public void CorruptFileThatCannotBeBackedUpIsNeverOverwritten() => InTemporaryDirectory((_, file) =>
+    {
+        File.WriteAllText(file, "{broken");
+        Directory.CreateDirectory(file + ".corrupt"); // the backup target cannot be written
+        var service = new SettingsService(file);
+        AppSettings loaded = service.Load();
+        Assert.False(loaded.StartMinimizedToTray);
+        Assert.Empty(loaded.AdapterOverrides);
+        Assert.Throws<IOException>(() => service.Save(loaded));
+        Assert.Equal("{broken", File.ReadAllText(file));
+
+        // Once the backup can be written, the next load keeps a copy and saving works again.
+        Directory.Delete(file + ".corrupt");
+        service.Save(service.Load());
+        Assert.Equal("{broken", File.ReadAllText(file + ".corrupt"));
+        Assert.NotEqual("{broken", File.ReadAllText(file));
+    });
+
+    // The holder allows writing but not deleting: an in-place write would succeed, replacing the file cannot.
+    [Fact]
+    public void SaveReplacesTheFileAndNeverRewritesItInPlace() => InTemporaryDirectory((directory, file) =>
+    {
+        var service = new SettingsService(file);
+        service.Save(new AppSettings { StartMinimizedToTray = true });
+        byte[] before = File.ReadAllBytes(file);
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            Exception? error = Record.Exception(() => service.Save(new AppSettings()));
+            Assert.True(error is IOException or UnauthorizedAccessException, $"Expected a filesystem error, got {error}.");
+        }
+        Assert.Equal(before, File.ReadAllBytes(file));
+        Assert.Single(Directory.GetFiles(directory));
+    });
+
+    [Fact]
+    public void NullContentLoadsAsUsableSettings() => InTemporaryDirectory((_, file) =>
+    {
+        var service = new SettingsService(file);
+        File.WriteAllText(file, """{"AdapterOverrides":null,"StartMinimizedToTray":true}""");
+        AppSettings loaded = service.Load();
+        Assert.True(loaded.StartMinimizedToTray);
+        Assert.NotNull(loaded.AdapterOverrides);
+        Assert.Empty(loaded.AdapterOverrides);
+
+        File.WriteAllText(file, "null");
+        loaded = service.Load();
+        Assert.NotNull(loaded);
+        Assert.NotNull(loaded.AdapterOverrides);
+        Assert.True(loaded.ShowDiagnostics);
+    });
+
+    [Fact]
+    public void EverySettingSurvivesSaveAndLoad() => InTemporaryDirectory((_, file) =>
+    {
+        // Every value differs from its default.
+        new SettingsService(file).Save(new AppSettings
+        {
+            AdapterOverrides = new() { ["included"] = true, ["excluded"] = false },
+            AutoStartWithWindows = true, StartMinimizedToTray = true, ShowDiagnostics = false
+        });
+        AppSettings loaded = new SettingsService(file).Load();
+        Assert.True(loaded.AdapterOverrides["included"]);
+        Assert.False(loaded.AdapterOverrides["excluded"]);
+        Assert.True(loaded.AutoStartWithWindows);
+        Assert.True(loaded.StartMinimizedToTray);
+        Assert.False(loaded.ShowDiagnostics);
+    });
+
+    private static void InTemporaryDirectory(Action<string, string> body)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try { body(directory, Path.Combine(directory, "settings.json")); }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     [Fact]
     public void LockedFileAtLoadIsNeverOverwritten()
     {

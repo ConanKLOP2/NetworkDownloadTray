@@ -3,6 +3,12 @@ using System.Windows.Threading;
 
 namespace NetworkDownloadTray.Services;
 
+internal interface IMemoryTrim
+{
+    void RequestTrim();
+    void CancelTrim();
+}
+
 internal static class MemoryTrimmer
 {
     [DllImport("kernel32.dll")]

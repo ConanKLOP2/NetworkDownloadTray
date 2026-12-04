@@ -246,3 +246,23 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Kết quả: các kịch bản trên đều giữ focus trong bảng và phím mũi tên chạy tiếp.
 - Vấn đề còn lại: chưa bật High Contrast thật; chưa snap thật trên Windows; hai app (.NET và Rust) vẫn dùng chung `settings.json` và giá trị Run, muốn tách hay coi bản Rust thay thế .NET cần chủ repo quyết định.
 - Bước tiếp theo: chạy `RELEASE_CHECKLIST.md` trên desktop thật.
+
+## 2026-12-04 — R8 — Lấp lỗ hổng test theo kiểm mutant
+
+- Mục tiêu: bổ sung test cho các mutant còn sống sau đợt audit test và đợt chạy dotnet-stryker.
+- Files thay đổi: tests (`AppStartupTests`, `IpHelperApiTests`, `DesktopIntegrationTests.Desktop.cs`, `DesktopIntegrationTests.Window.cs` mới; các file test hiện có), seam nhỏ trong `App.xaml.cs`, `MainWindow.xaml.cs`, `Services/DownloadMonitorService.cs`, `Services/MemoryTrimmer.cs`, `Services/SettingsService.cs`, `Services/StartupStore.cs`, `Services/TaskbarTheme.cs`, `Services/TrayIconService.cs`.
+- Thay đổi chính: smoke test cửa sổ chạy trên Windows desktop riêng không hiển thị; hành vi sản phẩm giữ nguyên.
+- Kiểm tra đã chạy: `dotnet build -c Release --no-incremental` 0 warning; `dotnet test -c Release` 220 passed, 0 failed, 1 skipped có chủ đích (3 lần liên tiếp); mutant tay trên bản sao ngoài repo.
+- Kết quả: các mutant ưu tiên cao và các mutant mục tiêu mới đều bị test bắt.
+- Vấn đề còn lại: chưa chạy trên CI; `NativeTrayTests` chưa chạy; dotnet-stryker mới cài global, chưa đưa vào repo/CI.
+- Bước tiếp theo: review và mở PR khi được yêu cầu.
+
+## 2026-12-04 — R9 — Không ghi đè settings hỏng khi sao lưu thất bại
+
+- Mục tiêu: file `settings.json` hỏng mà không sao được sang `.corrupt` thì lần lưu sau không được thay nó bằng mặc định.
+- Files thay đổi: `Services/SettingsService.cs`, `tests/NetworkDownloadTray.Tests/SettingsServiceTests.cs`.
+- Thay đổi chính: sao lưu thất bại thì chặn lưu giống trường hợp file không đọc được; lần đọc sau sao lưu được thì lưu lại bình thường.
+- Kiểm tra đã chạy: `dotnet build -c Release` và `dotnet test -c Release`.
+- Kết quả: test mới xác nhận file hỏng được giữ nguyên.
+- Vấn đề còn lại: `SetEnabled(false)` vẫn xóa giá trị Run kể cả khi bản sao khác vừa đăng ký lại.
+- Bước tiếp theo: PR.
