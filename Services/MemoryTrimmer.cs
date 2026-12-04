@@ -38,13 +38,11 @@ internal sealed class MemoryTrimScheduler
         _timer.Tick += (_, _) =>
         {
             _timer.Stop();
-            TrimCount++;
             try { _trim(); }
             catch (Exception ex) { AppLog.Error("Trim memory", ex); }
         };
     }
 
-    internal int TrimCount { get; private set; }
     internal bool IsPending => _timer.IsEnabled;
 
     public void Request() { _timer.Stop(); _timer.Start(); }
