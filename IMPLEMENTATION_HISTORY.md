@@ -267,11 +267,21 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Vấn đề còn lại: `SetEnabled(false)` vẫn xóa giá trị Run kể cả khi bản sao khác vừa đăng ký lại.
 - Bước tiếp theo: PR.
 
-## 2026-12-04 — R10 — Chỉ xóa mục Run của chính bản này; đóng các gate tự động
+## 2026-12-04 — R10 — Dọn code thừa, trùng lặp và comment cũ
+
+- Mục tiêu: dọn các mục còn sót đã được kiểm chứng.
+- Files thay đổi: `Services/SingleInstance.cs`, `Services/TrayIconService.cs`, `Services/MemoryTrimmer.cs`, tests (`DesktopIntegrationTests`, `DesktopIntegrationTests.Window.cs`, `RendererTests`, `SettingsServiceTests`, `MemoryTrimTests`, `MonitorTests`; `TestDispatcher.cs` mới; xóa `AppSettingsTests.cs`), `AGENTS.md` (trỏ `RunOnDispatcher` sang `TestDispatcher.cs`).
+- Thay đổi chính: bỏ attribute tìm DLL trùng với mức assembly, bộ đếm `TrimCount`, `using` và dòng test không kiểm gì; sửa hai comment cũ; xóa 2 test đã được test khác bao phủ, rút gọn và đổi tên 1 test; dùng chung `InTemporaryDirectory` và `TestDispatcher`. Hành vi sản phẩm và golden hash giữ nguyên.
+- Kiểm tra đã chạy: `dotnet build -c Release --no-incremental` 0 warning, 0 error; `dotnet test -c Release` 218 passed, 0 failed, 1 skipped có chủ đích.
+- Kết quả: giảm 2 test, các assertion còn lại vẫn được kiểm.
+- Vấn đề còn lại: chưa chạy trên CI; `NativeTrayTests` chưa chạy.
+- Bước tiếp theo: review và mở PR khi được yêu cầu.
+
+## 2026-12-04 — R11 — Chỉ xóa mục Run của chính bản này; đóng các gate tự động
 
 - Mục tiêu: xử lý các việc còn dở không cần quyết định sản phẩm hay thao tác desktop thủ công.
 - Files thay đổi: `Services/WindowsStartupService.cs`, `tests/NetworkDownloadTray.Tests/StartupTests.cs`, `AGENTS.md`, `PLAN.md`, `OPTIMIZATION_PLAN.md`, `RELEASE_CHECKLIST.md`.
 - Thay đổi chính: `SetEnabled(false)` chỉ xóa giá trị Run khi nó đang trỏ tới EXE này (xử lý vấn đề còn lại của R9); cập nhật các dòng tài liệu đã cũ (CI đã chạy, đợt 3 đã làm).
-- Kiểm tra đã chạy: `dotnet build -c Release --no-incremental -warnaserror` 0 warning; `dotnet test -c Release` 222 passed, 0 failed, 1 skipped có chủ đích; `NativeTrayTests` với `NDT_DESKTOP_TESTS=1` pass; publish profile `win-x64` thành công (runtime pack 10.0.15).
+- Kiểm tra đã chạy: `dotnet build -c Release --no-incremental -warnaserror` 0 warning; `dotnet test -c Release` 220 passed, 0 failed, 1 skipped có chủ đích (sau khi merge master có R10); `NativeTrayTests` với `NDT_DESKTOP_TESTS=1` pass; publish profile `win-x64` thành công (runtime pack 10.0.15).
 - Vấn đề còn lại: EXE đã publish chưa chạy thử; các mục desktop thủ công trong `RELEASE_CHECKLIST.md`; chủ repo cần quyết định về bản Rust/.NET dùng chung settings và Run, miễn trừ NU1903/NU1904, bật secret scanning/Dependabot alerts.
 - Bước tiếp theo: PR.

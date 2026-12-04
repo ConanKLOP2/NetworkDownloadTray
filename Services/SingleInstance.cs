@@ -8,7 +8,6 @@ internal sealed class SingleInstance : IDisposable
     private const int AnyProcess = -1;
 
     [DllImport("user32.dll")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern bool AllowSetForegroundWindow(int processId);
 
     private readonly EventWaitHandle _show;

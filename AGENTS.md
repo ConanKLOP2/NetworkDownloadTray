@@ -124,7 +124,7 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
 - xUnit parallelization is disabled assembly-wide (`TestConfiguration.cs`).
 - WPF allows **one `Application` per process**: add new window/UI assertions to the existing
   `WindowResumeHideReopenAndExitSmoke` flow instead of a second test that creates an `Application`.
-- Dispatcher-based tests run on a dedicated STA thread (see the `RunOnDispatcher` helper in `MonitorTests`).
+- Dispatcher-based tests run on a dedicated STA thread (see the `RunOnDispatcher` helper in `TestDispatcher.cs`).
 - The main csproj excludes `tests\**`; test files belong only to `tests/NetworkDownloadTray.Tests`.
 - `ProviderTests` cross-check against real adapters and must pass on machines with zero adapters.
 

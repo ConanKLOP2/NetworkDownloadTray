@@ -249,7 +249,6 @@ public partial class DesktopIntegrationTests
         var tray = new TestTray();
         var window = new MainWindow(monitor, new AppSettings(), new SettingsService(path), tray,
             new WindowsStartupService(new Store()));
-        Isolate(window);
         var now = DateTime.UtcNow;
         window.UtcNow = () => now;
         var messages = new List<(string Text, string Caption)>();
