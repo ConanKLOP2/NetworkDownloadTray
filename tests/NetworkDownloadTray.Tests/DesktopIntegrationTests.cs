@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
-using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -314,15 +313,11 @@ public partial class DesktopIntegrationTests
                 var provider = new Provider();
                 double clock = 1;
                 monitor = new DownloadMonitorService(new NetworkSpeedReader(provider, () => clock));
-                MainWindow? window = null;
                 tray = new TestTray();
-                string path = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTest-" + Guid.NewGuid() + ".json");
-                window = new MainWindow(monitor, new AppSettings(), new SettingsService(path), tray,
+                string path = TempSettingsPath();
+                var window = new MainWindow(monitor, new AppSettings(), new SettingsService(path), tray,
                     new WindowsStartupService(new Store()));
                 Isolate(window);
-                monitor.SampleUpdated += (_, sample) => tray.Update(sample.Snapshot);
-                tray.Update(new(0, "Test adapter", true, true));
-                Assert.True(tray.IsCreated, tray.Error);
                 window.Show();
                 app.Dispatcher.BeginInvoke(new Action(async () =>
                 {

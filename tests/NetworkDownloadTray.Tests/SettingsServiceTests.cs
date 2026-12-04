@@ -118,92 +118,64 @@ public class SettingsServiceTests
     }
 
     [Fact]
-    public void LockedFileAtLoadIsNeverOverwritten()
+    public void LockedFileAtLoadIsNeverOverwritten() => InTemporaryDirectory((directory, file) =>
     {
-        string directory = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        string file = Path.Combine(directory, "settings.json");
-        try
-        {
-            var service = new SettingsService(file);
-            service.Save(new AppSettings { StartMinimizedToTray = true, AdapterOverrides = new() { ["adapter-id"] = false } });
-            byte[] before = File.ReadAllBytes(file);
-            AppSettings defaults;
-            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
-                defaults = service.Load();
-            Assert.Empty(defaults.AdapterOverrides);
+        var service = new SettingsService(file);
+        service.Save(new AppSettings { StartMinimizedToTray = true, AdapterOverrides = new() { ["adapter-id"] = false } });
+        byte[] before = File.ReadAllBytes(file);
+        AppSettings defaults;
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            defaults = service.Load();
+        Assert.Empty(defaults.AdapterOverrides);
 
-            // The lock is gone, but the in-memory settings are still defaults.
-            Assert.Throws<IOException>(() => service.Save(defaults));
-            Assert.Equal(before, File.ReadAllBytes(file));
-            Assert.Single(Directory.GetFiles(directory));
+        // The lock is gone, but the in-memory settings are still defaults.
+        Assert.Throws<IOException>(() => service.Save(defaults));
+        Assert.Equal(before, File.ReadAllBytes(file));
+        Assert.Single(Directory.GetFiles(directory));
 
-            AppSettings reloaded = service.Load();
-            Assert.False(reloaded.AdapterOverrides["adapter-id"]);
-            service.Save(reloaded);
-        }
-        finally { Directory.Delete(directory, recursive: true); }
-    }
+        AppSettings reloaded = service.Load();
+        Assert.False(reloaded.AdapterOverrides["adapter-id"]);
+        service.Save(reloaded);
+    });
 
     [Fact]
-    public void CorruptFileIsBackedUpAndDefaultsReturned()
+    public void CorruptFileIsBackedUpAndDefaultsReturned() => InTemporaryDirectory((_, file) =>
     {
-        string directory = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        string file = Path.Combine(directory, "settings.json");
-        try
-        {
-            var service = new SettingsService(file);
-            byte[] first = [0x7B, 0x62, 0x72, 0x6F, 0x6B, 0x65, 0x6E];
-            File.WriteAllBytes(file, first);
-            AppSettings loaded = service.Load();
-            Assert.False(loaded.StartMinimizedToTray);
-            Assert.Equal(first, File.ReadAllBytes(file + ".corrupt"));
-            Assert.Equal(first, File.ReadAllBytes(file));
+        var service = new SettingsService(file);
+        byte[] first = [0x7B, 0x62, 0x72, 0x6F, 0x6B, 0x65, 0x6E];
+        File.WriteAllBytes(file, first);
+        AppSettings loaded = service.Load();
+        Assert.False(loaded.StartMinimizedToTray);
+        Assert.Equal(first, File.ReadAllBytes(file + ".corrupt"));
+        Assert.Equal(first, File.ReadAllBytes(file));
 
-            byte[] second = [0x5B, 0x31, 0x2C];
-            File.WriteAllBytes(file, second);
-            service.Load();
-            Assert.Equal(second, File.ReadAllBytes(file + ".corrupt"));
-        }
-        finally { Directory.Delete(directory, recursive: true); }
-    }
+        byte[] second = [0x5B, 0x31, 0x2C];
+        File.WriteAllBytes(file, second);
+        service.Load();
+        Assert.Equal(second, File.ReadAllBytes(file + ".corrupt"));
+    });
 
     [Fact]
-    public void ValidFileIsNotBackedUp()
+    public void ValidFileIsNotBackedUp() => InTemporaryDirectory((_, file) =>
     {
-        string directory = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        string file = Path.Combine(directory, "settings.json");
-        try
-        {
-            var service = new SettingsService(file);
-            service.Save(new AppSettings { StartMinimizedToTray = true });
-            byte[] before = File.ReadAllBytes(file);
-            Assert.True(service.Load().StartMinimizedToTray);
-            Assert.Equal(before, File.ReadAllBytes(file));
-            Assert.False(File.Exists(file + ".corrupt"));
-        }
-        finally { Directory.Delete(directory, recursive: true); }
-    }
+        var service = new SettingsService(file);
+        service.Save(new AppSettings { StartMinimizedToTray = true });
+        byte[] before = File.ReadAllBytes(file);
+        Assert.True(service.Load().StartMinimizedToTray);
+        Assert.Equal(before, File.ReadAllBytes(file));
+        Assert.False(File.Exists(file + ".corrupt"));
+    });
 
     [Fact]
-    public void MissingCorruptAndSavedSettingsAreHandled()
+    public void MissingCorruptAndSavedSettingsAreHandled() => InTemporaryDirectory((directory, file) =>
     {
-        string directory = Path.Combine(Path.GetTempPath(), "NetworkDownloadTrayTests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        string file = Path.Combine(directory, "settings.json");
-        try
-        {
-            var service = new SettingsService(file);
-            Assert.False(service.Load().StartMinimizedToTray);
-            File.WriteAllText(file, "{broken");
-            Assert.False(service.Load().StartMinimizedToTray);
-            service.Save(new AppSettings { StartMinimizedToTray = true, AdapterOverrides = new() { ["adapter-id"] = false } });
-            Assert.True(service.Load().StartMinimizedToTray);
-            Assert.False(service.Load().AdapterOverrides["adapter-id"]);
-            Assert.Equal(2, Directory.GetFiles(directory).Length);
-        }
-        finally { Directory.Delete(directory, recursive: true); }
-    }
+        var service = new SettingsService(file);
+        Assert.False(service.Load().StartMinimizedToTray);
+        File.WriteAllText(file, "{broken");
+        Assert.False(service.Load().StartMinimizedToTray);
+        service.Save(new AppSettings { StartMinimizedToTray = true, AdapterOverrides = new() { ["adapter-id"] = false } });
+        Assert.True(service.Load().StartMinimizedToTray);
+        Assert.False(service.Load().AdapterOverrides["adapter-id"]);
+        Assert.Equal(2, Directory.GetFiles(directory).Length);
+    });
 }

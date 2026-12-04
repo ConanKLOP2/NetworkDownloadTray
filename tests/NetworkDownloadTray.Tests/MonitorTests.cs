@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using NetworkDownloadTray.Services;
+using static NetworkDownloadTray.Tests.TestDispatcher;
 
 namespace NetworkDownloadTray.Tests;
 
@@ -371,35 +372,5 @@ public class MonitorTests
         if (table.GetValue(null) is not IDictionary handlers || handlers[key] is not IEnumerable entries) return 0;
         return entries.Cast<object>().Count(entry => ReferenceEquals(target, ((Delegate)entry.GetType()
             .GetField("_delegate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(entry)!).Target));
-    }
-
-    private static async Task WaitFor(Func<bool> condition)
-    {
-        var watch = Stopwatch.StartNew();
-        while (!condition())
-        {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), "Condition not reached.");
-            await Task.Delay(10);
-        }
-    }
-
-    private static void RunOnDispatcher(Func<Task> body)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            dispatcher.BeginInvoke(new Action(async () =>
-            {
-                try { await body(); }
-                catch (Exception ex) { failure = ex; }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            }));
-            Dispatcher.Run();
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "Dispatcher test did not exit.");
-        if (failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 }

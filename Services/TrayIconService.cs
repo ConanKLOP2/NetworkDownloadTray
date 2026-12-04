@@ -50,7 +50,7 @@ public sealed class TrayIconService : ITrayIconService
         {
             if (e.KeyboardEvent == KeyboardEvent.KeySelect) open();
         };
-        // Both events can arrive while sampling is paused, so they redraw from the last snapshot.
+        // These events can arrive while sampling is paused, so they redraw from the last snapshot.
         _icon.TrayIcon.MessageWindow.TaskbarCreated += OnShellChanged;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         SystemEvents.DisplaySettingsChanged += OnShellChanged;

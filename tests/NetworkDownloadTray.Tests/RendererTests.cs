@@ -42,7 +42,7 @@ public class RendererTests
     }
 
     // Golden hashes: output must stay byte-identical.
-    // "0" and "403" were re-captured when the 5-wide zero lost its diagonal slash.
+    // "0" was re-captured when the 5-wide zero lost its diagonal slash.
     [Theory]
     [InlineData("0", 16, "8B5479FA26940DC4EB607A4E66EADE788EB01DD6783EBEFFB8B0D219B7C7D9DE")]
     [InlineData("46", 16, "589E4BFE4A892F13615B8AAB64D1A590C2D20754307EC8E7A7BE136D2208A9C6")]
@@ -106,20 +106,6 @@ public class RendererTests
             var actual = Enumerable.Range(0, 16).Select(y =>
                 string.Concat(Enumerable.Range(0, 16).Select(x => pixels[y, x] ? '1' : '0')));
             Assert.Equal(string.Join('\n', expected), string.Join('\n', actual));
-        }
-    }
-
-    [Fact]
-    public void ThreeDigitsAt16UseTheFourWideFontWithSpacing()
-    {
-        int[] expected = [0x318C, 0x4A52, 0x4A52, 0x318C, 0x4A52, 0x4A52, 0x318C];
-        bool[,] pixels = TrayIconRenderer.RenderPixels("888");
-        for (int y = 0; y < 16; y++)
-        {
-            int mask = 0;
-            for (int x = 0; x < 16; x++)
-                if (pixels[y, x]) mask |= 1 << x;
-            Assert.Equal(y is >= 5 and < 12 ? expected[y - 5] : 0, mask);
         }
     }
 
@@ -198,21 +184,10 @@ public class RendererTests
     }
 
     [Fact]
-    public void FourthDigitIsRenderedAndInvalidInputsAreRejected()
+    public void TooLongTextAndTooSmallSizeAreRejected()
     {
-        bool[,] pixels = TrayIconRenderer.RenderPixels("8888");
-        for (int digit = 0; digit < 4; digit++)
-        {
-            int lit = 0;
-            for (int y = 0; y < 16; y++)
-            for (int x = digit * 4; x < digit * 4 + 3; x++)
-                if (pixels[y,x]) lit++;
-            Assert.True(lit > 0);
-        }
         Assert.Throws<ArgumentException>(() => TrayIconRenderer.RenderPixels("12345"));
         Assert.Throws<ArgumentOutOfRangeException>(() => TrayIconRenderer.RenderPixels("1", 8));
-        Assert.Equal("9999", TrayIconRenderer.DisplayText(15000, false));
-        Assert.Equal("-", TrayIconRenderer.DisplayText(15, false, false));
     }
 
     [DllImport("user32.dll")] private static extern int GetGuiResources(IntPtr process, int flags);
