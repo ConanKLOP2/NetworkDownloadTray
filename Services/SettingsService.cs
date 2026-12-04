@@ -11,7 +11,10 @@ public sealed class SettingsService
     public SettingsService(string? filePath = null) => _filePath = Path.GetFullPath(filePath ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NetworkDownloadTray", "settings.json"));
 
-    // Set when the file exists but could not be read: the caller then holds defaults that must not replace it.
+    internal string FilePath => _filePath;
+
+    // Set when the file could not be read, or was corrupt and could not be backed up: the caller then holds defaults
+    // that must not replace it.
     private bool _loadFailed;
 
     public AppSettings Load()
@@ -27,7 +30,7 @@ public sealed class SettingsService
         catch (JsonException ex)
         {
             AppLog.Error("Load settings (corrupt file)", ex);
-            BackupCorruptFile();
+            _loadFailed = !TryBackupCorruptFile();
             return new AppSettings();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -38,15 +41,15 @@ public sealed class SettingsService
         }
     }
 
-    private void BackupCorruptFile()
+    private bool TryBackupCorruptFile()
     {
-        try { File.Copy(_filePath, _filePath + ".corrupt", overwrite: true); }
-        catch (Exception ex) { AppLog.Error("Back up corrupt settings file", ex); }
+        try { File.Copy(_filePath, _filePath + ".corrupt", overwrite: true); return true; }
+        catch (Exception ex) { AppLog.Error("Back up corrupt settings file", ex); return false; }
     }
 
     public void Save(AppSettings settings)
     {
-        if (_loadFailed) throw new IOException("The settings file could not be read, so saving is disabled to keep it intact. " +
+        if (_loadFailed) throw new IOException("The settings file could not be read or backed up, so saving is disabled to keep it intact. " +
             "Restart Network Download Tray and try again.");
         Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
         string temporary = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
