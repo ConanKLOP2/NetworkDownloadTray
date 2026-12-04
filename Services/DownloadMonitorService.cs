@@ -13,6 +13,7 @@ public sealed class DownloadMonitorService : IDisposable
     private readonly Dispatcher _dispatcher;
     private bool _disposed, _busy, _started, _locked, _disconnected;
     private int _generation;
+    private Task _inFlight = Task.CompletedTask;
 
     public event EventHandler<DownloadSpeedSnapshot>? SpeedUpdated;
     public event EventHandler<IReadOnlyList<NetworkAdapterDiagnostic>>? DiagnosticsUpdated;
@@ -27,8 +28,9 @@ public sealed class DownloadMonitorService : IDisposable
         _timer.Tick += OnTick;
     }
 
-    // True while the 1 s timer runs (never before Start, after Dispose, or while locked).
+    // True while the 1 s timer runs (never before Start, after Dispose, or while locked/disconnected).
     internal bool IsSampling => _timer.IsEnabled;
+    internal TimeSpan SamplingInterval => _timer.Interval;
 
     public void ConfigureAdapters(IReadOnlyDictionary<string, bool> overrides)
     {
@@ -48,27 +50,29 @@ public sealed class DownloadMonitorService : IDisposable
         _ = RefreshAsync();
     }
 
-    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e) => Post(e.Mode switch
+    internal void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e) => Post(PowerAction(e.Mode));
+
+    internal void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (SessionAction(e.Reason) is { } action) Post(action);
+    }
+
+    internal Action PowerAction(PowerModes mode) => mode switch
     {
         PowerModes.Suspend => OnSuspended,
         PowerModes.Resume => OnResumed,
         _ => ResetMeasurements
-    });
+    };
 
-    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    // Null for session changes that do not affect sampling.
+    internal Action? SessionAction(SessionSwitchReason reason) => reason switch
     {
-        switch (e.Reason)
-        {
-            case SessionSwitchReason.SessionLock:
-                Post(OnSessionLocked); break;
-            case SessionSwitchReason.SessionUnlock:
-                Post(OnSessionUnlocked); break;
-            case SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect:
-                Post(OnSessionDisconnected); break;
-            case SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect:
-                Post(OnSessionConnected); break;
-        }
-    }
+        SessionSwitchReason.SessionLock => OnSessionLocked,
+        SessionSwitchReason.SessionUnlock => OnSessionUnlocked,
+        SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect => OnSessionDisconnected,
+        SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect => OnSessionConnected,
+        _ => null
+    };
 
     // SystemEvents fire on their own thread; every state change happens on the dispatcher.
     private void Post(Action action)
@@ -108,9 +112,18 @@ public sealed class DownloadMonitorService : IDisposable
         _reader.Reset();
     }
 
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => _disposed || _busy ? Task.CompletedTask : _inFlight = SampleAsync();
+
+    // Refresh button: waits out a read in progress, then reads every adapter (not only the hot ones) at once.
+    internal async Task RefreshAllAsync()
     {
-        if (_disposed || _busy) return;
+        while (_busy) await _inFlight;
+        _reader.RequestFullRead();
+        await RefreshAsync();
+    }
+
+    private async Task SampleAsync()
+    {
         _busy = true;
         int generation = _generation;
         try

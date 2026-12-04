@@ -44,7 +44,7 @@ public class AllocationBudgetTests
         var reader = new NetworkSpeedReader(provider, () => ++clock);
         for (int i = 0; i < 50; i++) reader.ReadWithDiagnostics();
         long perRead = PerRead(reader, 200);
-        // Measured 448 B/tick (was ~11.3 KB before the decision cache); budget has ~25% headroom.
+        // Measured 448 B/tick; budget has ~25% headroom.
         Assert.True(perRead <= 600, $"allocated {perRead} B per read");
     }
 
@@ -96,7 +96,7 @@ public class AllocationBudgetTests
         "QoS Packet Scheduler", "Network Monitor", "Wi-Fi Direct", "Loopback", "Bluetooth",
         "Kernel Debug", "VMware", "VirtualBox", "Hyper-V", "TAP-Windows", "WireGuard"];
 
-    // Copy of the pre-optimization implementation.
+    // Straightforward reference the allocation-free filter must match.
     private static string Old(string name, string description, NetworkInterfaceType type,
         OperationalStatus status, bool? userOverride)
     {

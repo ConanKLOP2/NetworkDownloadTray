@@ -4,7 +4,7 @@ using NetworkDownloadTray.Services;
 
 namespace NetworkDownloadTray;
 
-public partial class App : Application
+public partial class App : Application, IMemoryTrim
 {
     private DownloadMonitorService? _monitor;
     private readonly SettingsService _settingsService = new();
@@ -14,8 +14,7 @@ public partial class App : Application
     private WindowsStartupService? _startup;
     private static readonly TimeSpan TrimDelay = TimeSpan.FromSeconds(5);
     private MemoryTrimScheduler? _trim;
-    private Mutex? _instance;
-    private bool _ownsInstance;
+    private SingleInstance? _instance;
 
     public bool IsExiting { get; private set; }
 
@@ -30,34 +29,48 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        _instance = new Mutex(true, @"Local\NetworkDownloadTray", out _ownsInstance);
-        if (!_ownsInstance)
+        _instance = new SingleInstance(@"Local\NetworkDownloadTray");
+        if (!_instance.IsFirst)
         {
-            MessageBox.Show("Network Download Tray is already running. Use Open from its tray menu.");
+            if (!_instance.SignalFirst())
+                MessageBox.Show("Network Download Tray is already running. Use Open from its tray menu.");
             Shutdown();
             return;
         }
-        AppSettings settings = _settingsService.Load();
         var startup = new WindowsStartupService();
-        try { settings.AutoStartWithWindows = startup.IsEnabled(); }
-        catch (Exception ex) { AppLog.Error("Read startup status", ex); }
-
         _monitor = new DownloadMonitorService();
-        _monitor.ConfigureAdapters(settings.AdapterOverrides);
+        AppSettings settings = LoadStartupSettings(_settingsService, startup, _monitor);
         _settings = settings; _startup = startup;
-        _tray = new TrayIconService(() => { if (!IsExiting) GetOrCreateWindow().ShowFromTray(); }, ShutdownApplication);
+        _tray = new TrayIconService(OpenWindow, ShutdownApplication);
         _tray.Update(new(0, "Starting", true, true));
         _monitor.SampleUpdated += (_, result) => _tray.Update(result.Snapshot);
         // Built on first show only; MainWindow pulls _monitor.Latest on Loaded, so a late window is current.
-        bool showWindow = !settings.StartMinimizedToTray || !_tray.IsCreated;
+        bool showWindow = ShouldShowWindow(settings, _tray.IsCreated);
         if (showWindow) GetOrCreateWindow().Show();
         _monitor.Start();
         if (!showWindow) RequestTrim();
+        _instance.Listen(() => Dispatcher.BeginInvoke(OpenWindow));
     }
 
-    // The window asks for a trim when it is hidden and cancels it when it is shown again.
-    internal void RequestTrim() { if (!IsExiting) (_trim ??= new(TrimDelay)).Request(); }
-    internal void CancelTrim() => _trim?.Cancel();
+    // The saved settings, with auto-start taken from the Run entry and the adapter overrides applied to the monitor.
+    internal static AppSettings LoadStartupSettings(SettingsService settingsService, WindowsStartupService startup,
+        DownloadMonitorService monitor)
+    {
+        AppSettings settings = settingsService.Load();
+        try { settings.AutoStartWithWindows = startup.IsEnabled(); }
+        catch (Exception ex) { AppLog.Error("Read startup status", ex); }
+        monitor.ConfigureAdapters(settings.AdapterOverrides);
+        return settings;
+    }
+
+    // Without a tray icon a hidden window could never be brought back.
+    internal static bool ShouldShowWindow(AppSettings settings, bool trayCreated) =>
+        !settings.StartMinimizedToTray || !trayCreated;
+
+    public void RequestTrim() { if (!IsExiting) (_trim ??= new(TrimDelay)).Request(); }
+    public void CancelTrim() => _trim?.Cancel();
+
+    private void OpenWindow() { if (!IsExiting) GetOrCreateWindow().ShowFromTray(); }
 
     private MainWindow GetOrCreateWindow()
     {
@@ -78,7 +91,6 @@ public partial class App : Application
         _trim?.Cancel();
         _monitor?.Dispose();
         _tray?.Dispose();
-        if (_ownsInstance) _instance?.ReleaseMutex();
         _instance?.Dispose();
         base.OnExit(e);
     }

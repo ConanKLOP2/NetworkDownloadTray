@@ -28,6 +28,7 @@ public class FastPathTests
             return LastReadWasFull && FullValues is not null ? FullValues : Values;
         }
         public void SetHotAdapters(IReadOnlyCollection<string> ids) { HotSets.Add([.. ids]); _dirty = true; }
+        public void RequestFullRead() => _dirty = true;
     }
 
     private sealed class PlainProvider : INetworkStatisticsProvider
@@ -48,7 +49,7 @@ public class FastPathTests
         private Host() => Provider = new NetworkStatisticsProvider(() => Now) { Generation = () => 0 };
 
         // Null on hosts without an Up adapter that has a native row and a Guid (then the real-path tests have nothing to poll).
-        public static Host? Create(Action<NetworkStatisticsProvider, Host>? configure = null)
+        public static Host? Create(Action<NetworkStatisticsProvider>? configure = null)
         {
             var host = new Host();
             var provider = host.Provider;
@@ -63,7 +64,7 @@ public class FastPathTests
                 && Guid.TryParse(x.Id, out var g) && rows.Contains(g))?.Id;
             if (id is null) return null;
             host.Id = id;
-            configure?.Invoke(provider, host);
+            configure?.Invoke(provider);
             return host;
         }
 
@@ -74,6 +75,37 @@ public class FastPathTests
             Assert.True(Provider.LastReadWasFull);
             return result;
         }
+    }
+
+    [Fact]
+    public void RequestedFullReadHappensOnceBeforeTheInterval()
+    {
+        if (Host.Create() is not { } host) return;
+        host.Settle();
+        host.Provider.RequestFullRead();
+        int full = host.Provider.FullReadCount;
+        host.Provider.Read();
+        Assert.True(host.Provider.LastReadWasFull);
+        Assert.Equal(full + 1, host.Provider.FullReadCount);
+        host.Provider.Read();
+        Assert.Equal(full + 1, host.Provider.FullReadCount);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task RefreshAllReadsEveryAdapterWithoutResettingBaselines()
+    {
+        var provider = new HotProvider { Values = [Adapter("a", 0)], Partial = true };
+        double clock = 1;
+        using var monitor = new DownloadMonitorService(new NetworkSpeedReader(provider, () => clock));
+        await monitor.RefreshAsync();
+        clock = 2; provider.Values = [Adapter("a", 1_000_000)];
+        await monitor.RefreshAsync();
+        Assert.False(provider.LastReadWasFull);
+        clock = 3; provider.Values = [Adapter("a", 3_000_000)];
+        await monitor.RefreshAllAsync();
+        Assert.True(provider.LastReadWasFull);
+        Assert.False(monitor.Latest!.Snapshot.IsMeasuring);
+        Assert.Equal(16, monitor.Latest.Snapshot.MegabitsPerSecond, 3);
     }
 
     [Fact]
@@ -147,7 +179,7 @@ public class FastPathTests
     public void NetworkChangeGenerationForcesFullRead()
     {
         int generation = 0;
-        var host = Host.Create((p, _) => p.Generation = () => generation);
+        var host = Host.Create(p => p.Generation = () => generation);
         if (host is null) return;
         host.Settle();
         host.Now += 100;
@@ -281,7 +313,6 @@ public class FastPathTests
         provider.Values = [Adapter("a", 100), Adapter("b", 100)];
         reader.ReadWithDiagnostics();
         clock++;
-        provider.Partial = true;
         provider.Values = [Adapter("a", 1000100), Adapter("b", 1000100)];
         reader.ReadWithDiagnostics();
         int reads = provider.Reads;
@@ -290,6 +321,9 @@ public class FastPathTests
         provider.Values = [Adapter("a", 2000100), Adapter("b", 2000100)];
         reader.ReadWithDiagnostics(); // override change: baseline tick
         Assert.Equal(reads + 1, provider.Reads);
+        // The provider is told to stop polling the dropped adapter.
+        Assert.Equal(2, provider.HotSets.Count);
+        Assert.Equal(["a"], provider.HotSets[^1]);
         clock++;
         provider.Values = [Adapter("a", 3000100), Adapter("b", 3000100)];
         Assert.Equal(8d, reader.ReadWithDiagnostics().Snapshot.MegabitsPerSecond);

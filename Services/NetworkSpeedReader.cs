@@ -45,6 +45,11 @@ public sealed class NetworkSpeedReader
 
     public void Reset() => Interlocked.Increment(ref _resetGeneration);
 
+    internal const string NoIncludedAdapter = "No included adapter";
+
+    // Explicit refresh: the next read covers every adapter; baselines are kept.
+    internal void RequestFullRead() => (_provider as IHotAdapterProvider)?.RequestFullRead();
+
     public NetworkReadResult ReadWithDiagnostics()
     {
         lock (_readGate)
@@ -145,7 +150,7 @@ public sealed class NetworkSpeedReader
         if (_cache.Count != seen)
             foreach (var id in _cache.Where(x => x.Value.Stamp != stamp).Select(x => x.Key).ToList()) _cache.Remove(id);
         int count = _counters.Count;
-        if (count != 1 && count != _countTextFor) { _countText = $"{count} active adapters"; _countTextFor = count; }
+        if (count != 1 && count != _countTextFor) { _countText = count == 0 ? NoIncludedAdapter : $"{count} included adapters"; _countTextFor = count; }
         description = count == 1 ? single! : _countText;
         return diagnostics;
     }

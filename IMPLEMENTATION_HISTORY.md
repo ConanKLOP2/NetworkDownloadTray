@@ -216,3 +216,53 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Kết quả (thu nhỏ, trước → sau): cấp phát 6,1–10,7 → 3,6–3,8 KB/s; working set 45–117 → 13–22 MB; CPU 1,0–16,0 → 1,0–5,7 ms/s (nhiễu mạnh, không dùng để kết luận).
 - Vấn đề còn lại: chưa bấm nút thu nhỏ thật trên desktop; chưa miễn trừ hẹp hơn cho NU1903/NU1904 (cần chủ repo quyết định); Secret scanning, Push protection, Dependabot alerts phải do chủ repo bật; CI mới chưa chạy trên GitHub.
 - Bước tiếp theo: tạo PR khi người dùng yêu cầu.
+
+## 2026-12-03 — R5 — Icon tray: theme sáng/tối, glyph đều nét, mở cửa sổ từ tray
+
+- Mục tiêu: sửa các phát hiện đã kiểm chứng về tray trong đợt đánh giá giao diện.
+- Files thay đổi: `Services/TrayIconRenderer.cs`, `Services/TrayIconService.cs`, `Services/TaskbarTheme.cs` (mới), `Services/TrayIconCache.cs` (mới), `Services/SingleInstance.cs` (mới), `Services/NetworkSpeedReader.cs`, `App.xaml.cs`, tests (`RendererTests`, `ReaderTests`, `NativeTrayTests`; `TrayTests`, `SingleInstanceTests` mới), `AGENTS.md`, `README.md`, `RELEASE_CHECKLIST.md`.
+- Thay đổi chính: icon dùng hổ phách đậm `#7A5200` trên taskbar sáng; 3 chữ số dùng glyph 4×7 có khoảng cách; layout riêng cho canvas 16/20/24 và phóng theo hệ số nguyên; nhấp đúp/chọn bằng bàn phím mở cửa sổ, `Open` in đậm; chạy lần hai mở cửa sổ đang chạy; không có adapter được tính thì tooltip ghi "No included adapter", nhiều adapter ghi "N included adapters". Golden hash chụp lại: 403@16, 88@20, 999@24; thêm hash mới cho 20/24 px và biến thể sáng.
+- Kiểm tra đã chạy: `dotnet build -c Release --no-incremental` 0 warning; `dotnet test -c Release` 134 passed, 0 failed, 1 skipped có chủ đích; chạy riêng `NativeTrayTests` với `NDT_DESKTOP_TESTS=1` pass (đổi theme giả, TaskbarCreated, nhấp đúp và NIN_KEYSELECT gửi vào HWND của icon test); bản probe ngoài repo (mutex/APPDATA/startup store riêng) chạy lần hai khi cửa sổ chưa tạo, đang thu nhỏ và đang ẩn.
+- Kết quả: cả ba lần chạy sau đều tự thoát và instance đầu hiện cửa sổ ở trạng thái Normal.
+- Vấn đề còn lại: chưa đổi theme Windows thật; chưa nhấp đúp/Enter thật trên icon tray; DPI 125%/150% thật chưa kiểm tra; High Contrast ngoài phạm vi.
+- Bước tiếp theo: chạy `RELEASE_CHECKLIST.md` trên desktop thật.
+
+## 2026-12-03 — R6 — Cửa sổ: layout, bàn phím, trợ năng, theme
+
+- Mục tiêu: sửa các phát hiện còn lại về cửa sổ .NET trong đợt đánh giá giao diện.
+- Files thay đổi: `MainWindow.xaml`, `MainWindow.xaml.cs`, `Themes/Dark.xaml`, `Themes/HighContrast.xaml`, `Services/Native/WindowApi.cs` (ba file mới), `Services/WindowsStartupService.cs`, `Services/DownloadMonitorService.cs`, `Services/NetworkSpeedReader.cs`, `Services/NetworkStatisticsProvider.cs`, `Services/IHotAdapterProvider.cs`, `Models/AdapterRow.cs`, tests (`DesktopIntegrationTests`, `FastPathTests`, `StartupTests`, `AdapterRowTests`), `AGENTS.md`, `README.md`, `RELEASE_CHECKLIST.md`.
+- Thay đổi chính: ô bảng có padding và căn giữa; ba chấm + tooltip; cột Name/Reason/Description co giãn, Reason lên trước; mũi tên sort; cột Included hiện Yes/No; style tối cho ComboBox, menu, thanh cuộn, tooltip, thanh tiêu đề; theo High Contrast; kẹp theo vùng làm việc, gọn lại và cuộn khi thấp; Esc ẩn xuống tray, nút X báo khi tray chưa sẵn sàng; access key (bắt buộc Alt); Tab rời bảng, giữ focus ô khi refresh; tên cho trình đọc màn hình; menu đánh dấu chế độ hiện tại và không mở ở header/vùng trống; badge STARTING/MEASURING/LIVE/OFFLINE/NO ADAPTER; hướng dẫn khi không có adapter được tính và khi bảng rỗng; Refresh đọc đủ mọi adapter mà không reset mốc; Start with Windows chỉ tick khi mục Run trỏ đúng EXE này.
+- Kiểm tra đã chạy: `dotnet build -c Release` 0 warning; `dotnet test -c Release` 142 passed, 0 failed, 1 skipped có chủ đích; probe ngoài repo (tray và startup store giả, settings tạm, cửa sổ ngoài màn hình, chụp riêng cửa sổ/popup của probe).
+- Kết quả: ở 800x650 thấy khoảng 8 dòng adapter (trước khoảng 3); ảnh probe xác nhận mũi tên sort, menu/dropdown tối, trạng thái NO ADAPTER; chữ cái không kèm Alt không kích hoạt nút.
+- Vấn đề còn lại: chưa bật High Contrast thật (mới kiểm ánh xạ màu hệ thống ở theme sáng); chưa chạy ở DPI 125–200% thật; chưa thử bằng bàn phím/chuột thật và Narrator.
+- Bước tiếp theo: chạy `RELEASE_CHECKLIST.md` trên desktop thật.
+
+## 2026-12-03 — R7 — Sửa theo đánh giá độc lập: focus bàn phím, menu, snap, icon High Contrast
+
+- Mục tiêu: sửa các lỗi mà lần đánh giá lại R5/R6 tìm ra.
+- Files thay đổi: `MainWindow.xaml.cs`, `Services/TaskbarTheme.cs`, `Services/TrayIconService.cs`, `Services/TrayIconCache.cs`, `Services/TrayIconRenderer.cs`, tests (`DesktopIntegrationTests`, `TrayTests`), `AGENTS.md`, `README.md`, `RELEASE_CHECKLIST.md`.
+- Thay đổi chính: Tab/Shift+Tab vào bảng vẫn đúng sau khi view refresh; focus được giữ khi tập adapter đổi lúc cửa sổ ẩn hoặc mất focus (chỉ trả lại khi cửa sổ có focus, không giành focus); dòng đang focus bị lọc mất thì sang dòng gần nhất, bảng rỗng thì sang filter; Shift+F10/phím Menu chạy cả khi ô được focus mà dòng chưa chọn; cửa sổ snap không bị co/dời khi mở lại hoặc đổi DPI; icon tray dùng màu chữ hệ thống khi High Contrast. Golden hash không đổi.
+- Kiểm tra đã chạy: `dotnet build -c Release --no-incremental` 0 warning; `dotnet test -c Release` 143 passed, 0 failed, 1 skipped có chủ đích; `NativeTrayTests` với `NDT_DESKTOP_TESTS=1` pass; probe ngoài repo (cửa sổ ngoài màn hình, startup store giả, settings tạm) gửi WM_KEYDOWN thật cho Tab/Shift+Tab, Shift+F10, phím Menu, ẩn/mở lại, mất/trả focus, dòng bị lọc mất, và hình học cửa sổ snap giả lập.
+- Kết quả: các kịch bản trên đều giữ focus trong bảng và phím mũi tên chạy tiếp.
+- Vấn đề còn lại: chưa bật High Contrast thật; chưa snap thật trên Windows; hai app (.NET và Rust) vẫn dùng chung `settings.json` và giá trị Run, muốn tách hay coi bản Rust thay thế .NET cần chủ repo quyết định.
+- Bước tiếp theo: chạy `RELEASE_CHECKLIST.md` trên desktop thật.
+
+## 2026-12-04 — R8 — Lấp lỗ hổng test theo kiểm mutant
+
+- Mục tiêu: bổ sung test cho các mutant còn sống sau đợt audit test và đợt chạy dotnet-stryker.
+- Files thay đổi: tests (`AppStartupTests`, `IpHelperApiTests`, `DesktopIntegrationTests.Desktop.cs`, `DesktopIntegrationTests.Window.cs` mới; các file test hiện có), seam nhỏ trong `App.xaml.cs`, `MainWindow.xaml.cs`, `Services/DownloadMonitorService.cs`, `Services/MemoryTrimmer.cs`, `Services/SettingsService.cs`, `Services/StartupStore.cs`, `Services/TaskbarTheme.cs`, `Services/TrayIconService.cs`.
+- Thay đổi chính: smoke test cửa sổ chạy trên Windows desktop riêng không hiển thị; hành vi sản phẩm giữ nguyên.
+- Kiểm tra đã chạy: `dotnet build -c Release --no-incremental` 0 warning; `dotnet test -c Release` 220 passed, 0 failed, 1 skipped có chủ đích (3 lần liên tiếp); mutant tay trên bản sao ngoài repo.
+- Kết quả: các mutant ưu tiên cao và các mutant mục tiêu mới đều bị test bắt.
+- Vấn đề còn lại: chưa chạy trên CI; `NativeTrayTests` chưa chạy; dotnet-stryker mới cài global, chưa đưa vào repo/CI.
+- Bước tiếp theo: review và mở PR khi được yêu cầu.
+
+## 2026-12-04 — R9 — Không ghi đè settings hỏng khi sao lưu thất bại
+
+- Mục tiêu: file `settings.json` hỏng mà không sao được sang `.corrupt` thì lần lưu sau không được thay nó bằng mặc định.
+- Files thay đổi: `Services/SettingsService.cs`, `tests/NetworkDownloadTray.Tests/SettingsServiceTests.cs`.
+- Thay đổi chính: sao lưu thất bại thì chặn lưu giống trường hợp file không đọc được; lần đọc sau sao lưu được thì lưu lại bình thường.
+- Kiểm tra đã chạy: `dotnet build -c Release` và `dotnet test -c Release`.
+- Kết quả: test mới xác nhận file hỏng được giữ nguyên.
+- Vấn đề còn lại: `SetEnabled(false)` vẫn xóa giá trị Run kể cả khi bản sao khác vừa đăng ký lại.
+- Bước tiếp theo: PR.
