@@ -304,3 +304,11 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Kiểm tra đã chạy: test mới thất bại trước khi sửa (`dark-640x420-grid`); sau khi sửa `dotnet build -c Release --no-incremental` 0 warning, `dotnet test -c Release` 220 passed, 0 failed, 1 skipped có chủ đích; mở xem ảnh trước và sau.
 - Chưa kiểm: kéo thumb bằng chuột thật, DPI 125–200%, chưa chạy trên CI.
 - Bước tiếp theo: PR khi được yêu cầu.
+
+## 2026-12-05 — R14 — Quy tắc review giao diện
+
+- Mục tiêu: ghi 6 quy tắc review UI (người dùng đồng ý) kèm phần test hiện chưa đáp ứng.
+- Files thay đổi: `AGENTS.md`.
+- Thay đổi chính: mục "UI review rules" trỏ tới các helper trong `DesktopIntegrationTests.Layout.cs`.
+- Kiểm tra đã chạy: chỉ đổi tài liệu, không build/test lại trên máy.
+- Bước tiếp theo: PR.
