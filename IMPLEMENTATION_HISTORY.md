@@ -312,3 +312,13 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Thay đổi chính: mục "UI review rules" trỏ tới các helper trong `DesktopIntegrationTests.Layout.cs`.
 - Kiểm tra đã chạy: chỉ đổi tài liệu, không build/test lại trên máy.
 - Bước tiếp theo: PR.
+
+## 2026-12-05 — R15 — CI bỏ qua build Windows khi chỉ đổi tài liệu
+
+- Mục tiêu: PR chỉ đổi file không ảnh hưởng build không còn chạy job Windows.
+- Files thay đổi: `.github/workflows/ci.yml`.
+- Thay đổi chính: job `changes` (ubuntu) liệt kê file đổi; `build-test` bỏ qua chỉ khi mọi file là `*.md`, `LICENSE` hoặc `.github/dependabot.yml` (job bị bỏ qua vẫn báo check bắt buộc). Lỗi khi lọc thì vẫn build. Mỗi push lên `master` có nhóm concurrency riêng để push tài liệu không hủy build của code vừa merge; PR vẫn hủy run cũ.
+- Số đo trước (job `build-test`): 53–138 s cho 8 run gần nhất được đo; PR #16 chỉ đổi tài liệu mất 122 s cả run.
+- Kiểm tra đã chạy: chạy đoạn script lọc trên máy với các commit cũ và các trường hợp base sai; chưa chạy trên GitHub.
+- Không làm: cache NuGet (restore chỉ 4–5 s, cần thêm lock file); giữ run trên `master` sau merge vì branch protection không bắt PR cập nhật với base.
+- Bước tiếp theo: PR.
