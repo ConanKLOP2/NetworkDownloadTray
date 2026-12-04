@@ -14,6 +14,9 @@ internal static class TaskbarTheme
     // Only a REG_DWORD of 1 (boxed as int) selects the light taskbar.
     internal static bool IsLight(object? value) => value is 1;
 
+    // The system (taskbar) value, not AppsUseLightTheme.
+    internal static bool IsLightTaskbar(Func<string, object?> readValue) => IsLight(readValue("SystemUsesLightTheme"));
+
     private const uint GetHighContrast = 0x42, HighContrastOn = 1;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -39,7 +42,7 @@ internal static class TaskbarTheme
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(Key, false);
-            return IsLight(key?.GetValue("SystemUsesLightTheme"));
+            return IsLightTaskbar(name => key?.GetValue(name));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {

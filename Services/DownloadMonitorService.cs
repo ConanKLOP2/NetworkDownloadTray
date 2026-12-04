@@ -30,6 +30,7 @@ public sealed class DownloadMonitorService : IDisposable
 
     // True while the 1 s timer runs (never before Start, after Dispose, or while locked/disconnected).
     internal bool IsSampling => _timer.IsEnabled;
+    internal TimeSpan SamplingInterval => _timer.Interval;
 
     public void ConfigureAdapters(IReadOnlyDictionary<string, bool> overrides)
     {
@@ -49,27 +50,29 @@ public sealed class DownloadMonitorService : IDisposable
         _ = RefreshAsync();
     }
 
-    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e) => Post(e.Mode switch
+    internal void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e) => Post(PowerAction(e.Mode));
+
+    internal void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (SessionAction(e.Reason) is { } action) Post(action);
+    }
+
+    internal Action PowerAction(PowerModes mode) => mode switch
     {
         PowerModes.Suspend => OnSuspended,
         PowerModes.Resume => OnResumed,
         _ => ResetMeasurements
-    });
+    };
 
-    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    // Null for session changes that do not affect sampling.
+    internal Action? SessionAction(SessionSwitchReason reason) => reason switch
     {
-        switch (e.Reason)
-        {
-            case SessionSwitchReason.SessionLock:
-                Post(OnSessionLocked); break;
-            case SessionSwitchReason.SessionUnlock:
-                Post(OnSessionUnlocked); break;
-            case SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect:
-                Post(OnSessionDisconnected); break;
-            case SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect:
-                Post(OnSessionConnected); break;
-        }
-    }
+        SessionSwitchReason.SessionLock => OnSessionLocked,
+        SessionSwitchReason.SessionUnlock => OnSessionUnlocked,
+        SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect => OnSessionDisconnected,
+        SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect => OnSessionConnected,
+        _ => null
+    };
 
     // SystemEvents fire on their own thread; every state change happens on the dispatcher.
     private void Post(Action action)

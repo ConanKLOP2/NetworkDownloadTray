@@ -78,6 +78,16 @@ public sealed class TrayIconService : ITrayIconService
         if (_shown.IsDirty) _retry.Start();
     }
 
+    // The full value (no 9999 clamp), cut to what the shell tooltip is given.
+    internal static string Tooltip(DownloadSpeedSnapshot snapshot)
+    {
+        string speed = !snapshot.IsAvailable ? "Download: unavailable"
+            : snapshot.IsMeasuring ? "Download: measuring..."
+            : $"Download: {DownloadSpeedCalculator.FormatMegabits(snapshot.MegabitsPerSecond)} Mbps";
+        string text = speed + "\n" + snapshot.AdapterDescription;
+        return text[..Math.Min(120, text.Length)];
+    }
+
     public void Update(DownloadSpeedSnapshot snapshot)
     {
         if (_disposed) return;
@@ -93,11 +103,7 @@ public sealed class TrayIconService : ITrayIconService
                 _lastSize = s;
             }, _contrastColor);
             _retry.Stop();
-            string tooltip = !snapshot.IsAvailable ? "Download: unavailable"
-                : snapshot.IsMeasuring ? "Download: measuring..."
-                : $"Download: {DownloadSpeedCalculator.FormatMegabits(snapshot.MegabitsPerSecond)} Mbps";
-            string fullTooltip = tooltip + "\n" + snapshot.AdapterDescription;
-            fullTooltip = fullTooltip[..Math.Min(120, fullTooltip.Length)];
+            string fullTooltip = Tooltip(snapshot);
             // Each assignment is a Shell_NotifyIcon round trip; skip it when nothing changed.
             if (_lastTooltip != fullTooltip)
             {

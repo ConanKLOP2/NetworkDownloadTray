@@ -32,6 +32,39 @@ public class AppLogTests
     }
 
     [Fact]
+    public void LogOverTheLimitIsRotatedOnceAndWriteFailuresAreSwallowed()
+    {
+        string folder = Path.Combine(TestLogRedirect.Folder, "rotate-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string log = Path.Combine(folder, "app.log");
+        try
+        {
+            AppLog.Folder = folder;
+            File.WriteAllText(log, new string('x', 256 * 1024));
+            AppLog.Error("Rotate at limit " + Guid.NewGuid(), new IOException("kept"));
+            Assert.False(File.Exists(log + ".previous"));
+
+            long full = new FileInfo(log).Length;
+            File.WriteAllText(log + ".previous", "older");
+            string operation = "Rotate over limit " + Guid.NewGuid();
+            AppLog.Error(operation, new IOException("fresh"));
+            Assert.Equal(full, new FileInfo(log + ".previous").Length);
+            string text = File.ReadAllText(log);
+            Assert.Contains(operation, text);
+            Assert.DoesNotContain("xxxx", text);
+
+            // The folder is a file, so nothing can be written there.
+            AppLog.Folder = log;
+            Assert.Null(Record.Exception(() => AppLog.Error("Unwritable " + Guid.NewGuid(), new IOException("lost"))));
+        }
+        finally
+        {
+            AppLog.Folder = TestLogRedirect.Folder;
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public void NativeImportsSearchOnlySystem32()
     {
         var attribute = Assert.Single(typeof(AppLog).Assembly.GetCustomAttributes(typeof(DefaultDllImportSearchPathsAttribute), false));

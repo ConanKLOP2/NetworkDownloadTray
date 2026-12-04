@@ -321,6 +321,9 @@ public class FastPathTests
         provider.Values = [Adapter("a", 2000100), Adapter("b", 2000100)];
         reader.ReadWithDiagnostics(); // override change: baseline tick
         Assert.Equal(reads + 1, provider.Reads);
+        // The provider is told to stop polling the dropped adapter.
+        Assert.Equal(2, provider.HotSets.Count);
+        Assert.Equal(["a"], provider.HotSets[^1]);
         clock++;
         provider.Values = [Adapter("a", 3000100), Adapter("b", 3000100)];
         Assert.Equal(8d, reader.ReadWithDiagnostics().Snapshot.MegabitsPerSecond);
