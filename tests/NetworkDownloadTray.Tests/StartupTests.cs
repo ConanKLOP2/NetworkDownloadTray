@@ -25,6 +25,17 @@ public class StartupTests
     }
 
     [Theory]
+    [InlineData(@"""C:\Other\NetworkDownloadTray.exe""")]
+    [InlineData(@"C:\Other\ndt-rust-tray.exe --minimized")]
+    public void DisablingLeavesAnotherCopysEntry(string command)
+    {
+        var store = new Store { Command = command };
+        var service = new WindowsStartupService(store, () => @"C:\Apps\NetworkDownloadTray.exe", _ => true);
+        service.SetEnabled(false);
+        Assert.Equal(command, store.Command);
+    }
+
+    [Theory]
     [InlineData(@"""C:\Apps\NetworkDownloadTray.exe""", true)]
     [InlineData(@"""c:\apps\networkdownloadtray.EXE"" --minimized", true)]
     [InlineData(@"C:\Apps\NetworkDownloadTray.exe", true)]

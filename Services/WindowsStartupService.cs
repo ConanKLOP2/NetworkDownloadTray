@@ -30,7 +30,7 @@ public sealed class WindowsStartupService
     }
     public void SetEnabled(bool enabled)
     {
-        if (!enabled) { _store.Write(null); return; }
+        if (!enabled) { if (IsEnabled()) _store.Write(null); return; }
         string path = _processPath() ?? throw new InvalidOperationException("Process path is unavailable.");
         if (!Path.IsPathFullyQualified(path) || !_fileExists(path) ||
             !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||

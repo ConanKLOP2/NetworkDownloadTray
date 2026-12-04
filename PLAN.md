@@ -27,7 +27,7 @@
 - [x] P1.7 — Tests reader, bounds/alpha/resource, settings, startup và WPF smoke; native tray là test opt-in.
 - [x] P2.1 — Pixel renderer 16px + DPI, ICO trong memory, cache giá trị cuối, không ghi ICO tạm.
 - [x] P2.2 — Bảng có dòng ổn định, filter, copy ID, menu override, settings riêng.
-- [ ] P2.3 — Đã tạo hai publish profile; portable publish thành công. Self-contained đang bị chặn tải runtime bởi TLS.
+- [x] P2.3 — Hai publish profile; portable publish thành công, self-contained win-x64 publish thành công (2026-12-04).
 - [x] P2.4 — README và release checklist đã cập nhật.
 
 ## Release gates còn mở
@@ -41,9 +41,9 @@
 
 Checkbox code hoàn thành không có nghĩa đã kiểm tra mọi tình huống Windows thật.
 
-1. Chạy native tray test với NDT_DESKTOP_TESTS=1 trong phiên desktop tương tác. Lần chạy tại sandbox bị TryCreate failed; không đánh dấu pass.
+1. Native tray test (NDT_DESKTOP_TESTS=1): đã pass trong phiên desktop tương tác ngày 2026-12-04 (lần chạy tại sandbox trước đó bị TryCreate failed).
 2. Sleep/resume thật, đăng xuất/đăng nhập kiểm tra startup, Task Manager disabled entry, Explorer restart thật, DPI nhiều màn hình: chưa thực hiện vì ảnh hưởng phiên làm việc.
-3. Publish self-contained win-x64: NuGet báo NU1301 / SEC_E_NO_CREDENTIALS khi TLS; thử công cụ HTTPS khác không tải thành công. Profile đã sẵn sàng để chạy bằng Visual Studio/terminal thông thường.
+3. Publish self-contained win-x64: đã thành công ngày 2026-12-04 (lỗi TLS NU1301 trước đây không còn trên máy này). Chạy thử EXE đã publish vẫn còn mở (xem `RELEASE_CHECKLIST.md`).
 4. Bản outputs/portable đã build, yêu cầu .NET Desktop Runtime 10 x64 và phải copy cả thư mục.
 
 ## Chi tiết từng bước

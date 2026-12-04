@@ -74,7 +74,8 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
   `TabNavigation=Once` forgets recreated cells). View refreshes keep cell focus (nearest row if it left the view, the
   filter if none is left). Without keyboard focus the restore waits until it returns: setting even logical focus then
   makes WPF grab the Win32 focus. Fitting an existing window tolerates the 16 DIP overhang of snapped windows.
-- **Startup entry:** the HKCU Run value is shared with other copies; `IsEnabled()` is true only when it points at this EXE.
+- **Startup entry:** the HKCU Run value is shared with other copies; `IsEnabled()` is true only when it points at this EXE,
+  and `SetEnabled(false)` deletes it only then.
 - **Sampling:** interval stays 1 s. Session lock/disconnect pauses the timer; unlock resumes with a reset.
   **Suspend must only reset, never stop the timer** — `SystemEvents` does not report `PBT_APMRESUMEAUTOMATIC`,
   so a stopped timer might never restart. After any reset/override change the in-flight read is discarded
