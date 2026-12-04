@@ -128,6 +128,27 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
 - The main csproj excludes `tests\**`; test files belong only to `tests/NetworkDownloadTray.Tests`.
 - `ProviderTests` cross-check against real adapters and must pass on machines with zero adapters.
 
+## UI review rules
+
+Apply to any change of `MainWindow`, `Themes\*.xaml` or the tray icon.
+
+1. **Every display mode has a test scene** (theme, diagnostics shown/hidden, compact height, badge states,
+   empty / no included adapter, tray unavailable). A new mode adds its scene.
+2. **Several widths**, including intermediate and narrow ones (`AssertEveryScene` in
+   `DesktopIntegrationTests.Layout.cs`: 640x420 to 1000x745, within the 1024x768 CI screen).
+3. **Check geometry, not presence:** controls are unclipped, do not overlap, can be scrolled to and are not under
+   a scroll bar; scroll thumbs stay grabbable (`AssertLayout`, `AssertGridReachable`, `AssertScrollThumbs`).
+4. **Worst-case data:** many adapters, long names and paths, huge numbers, non-ASCII text (Vietnamese, CJK).
+5. **Render and look:** run the tests with `NDT_TEST_ARTIFACTS=<dir outside the repo>` and open the affected PNGs
+   before reporting done.
+6. **Reports state what was not checked:** scenes, sizes, modes.
+
+Not covered by the tests today: windows wider than 1000 or taller than 745; DPI other than the machine's (no
+125-200% runs); real Windows High Contrast (only the theme dictionary is swapped); open menus, drop-downs and
+tooltips; geometry of the offline, measuring, no-adapter and empty-grid states (behaviour only); right-to-left
+text (the UI itself is English only); tray icon on a real taskbar; real keyboard, mouse and Narrator. PNGs are not
+compared automatically and CI does not produce them. Manual checks stay in `RELEASE_CHECKLIST.md`.
+
 ## Performance budget (Release, ~36 adapters)
 
 | Path | Budget | Measured 2026-09-23 |
