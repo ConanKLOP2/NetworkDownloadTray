@@ -8,11 +8,11 @@
 - [x] Test ICO alpha/mask, 1–4 chữ số, DPI sizes, 2.000 lần tạo/hủy icon.
 - [x] WPF smoke: hiện số, ẩn/mở lại cửa sổ, reset measurements, shutdown.
 - [x] Publish framework-dependent portable.
-- [ ] Publish win-x64 self-contained: đang bị TLS NuGet chặn trong môi trường agent.
+- [x] Publish win-x64 self-contained (2026-12-04, runtime pack 10.0.15; EXE đã publish chưa được chạy thử).
 
-## Desktop thực tế — chưa xác nhận trong phiên này
+## Desktop thực tế — mục chưa tick là chưa xác nhận
 
-- [ ] Test native tray opt-in pass trong terminal Windows tương tác.
+- [x] Test native tray opt-in pass trong phiên Windows tương tác (2026-12-04; theme và thông điệp shell được giả lập).
 - [ ] Chạy EXE đã publish; kiểm tra Open/Exit, X, minimize.
 - [ ] Không có nền đen trên taskbar sáng/tối; đọc được 0, 46, 403, 1000.
 - [ ] 100%, 125%, 150%, 200% DPI; primary/secondary monitors.
