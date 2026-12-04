@@ -105,7 +105,7 @@ public class ProviderTests
         var provider = new NetworkStatisticsProvider(() => now);
         provider.Read();
         for (int i = 0; i < 300; i++) { now += 1000; provider.Read(); }
-        // Previously ~10 (every 30 s). Hosts whose rows and adapters do not match legitimately keep the 30 s refresh.
+        // Hosts whose rows and adapters do not match legitimately keep the 30 s refresh.
         bool shortAge = provider.CurrentMaxAgeMs == NetworkStatisticsProvider.NoRowCacheAgeMs;
         Assert.InRange(provider.EnumerationCount, 1, shortAge ? 12 : 3);
     }

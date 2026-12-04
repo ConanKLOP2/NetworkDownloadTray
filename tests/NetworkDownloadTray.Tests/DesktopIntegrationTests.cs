@@ -27,10 +27,6 @@ public class DesktopIntegrationTests
         public void Update(DownloadSpeedSnapshot snapshot) { }
         public void Dispose() { }
     }
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern uint RegisterWindowMessage(string message);
-    [DllImport("user32.dll")]
-    private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
     [DllImport("user32.dll")]
     private static extern IntPtr SetFocus(IntPtr window);
     [DllImport("user32.dll")]
@@ -67,7 +63,7 @@ public class DesktopIntegrationTests
         return cell;
     }
 
-    private static void AssertWindowBehaviour(MainWindow window, DownloadMonitorService monitor)
+    private static void AssertWindowBehaviour(MainWindow window)
     {
         var grid = Named<DataGrid>(window, "AdapterGrid");
         var filter = Named<ComboBox>(window, "AdapterFilterBox");
@@ -356,7 +352,7 @@ public class DesktopIntegrationTests
                             using var file = File.Create(Path.Combine(output, "window-smoke.png"));
                             encoder.Save(file);
                         }
-                        AssertWindowBehaviour(window, monitor);
+                        AssertWindowBehaviour(window);
                         // Lazy startup path: a window first built after sampling began shows the latest sample on first open.
                         var late = new MainWindow(monitor, new AppSettings(), new SettingsService(path), tray,
                             new WindowsStartupService(new Store()));

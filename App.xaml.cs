@@ -56,7 +56,6 @@ public partial class App : Application
         _instance.Listen(() => Dispatcher.BeginInvoke(OpenWindow));
     }
 
-    // The window asks for a trim when it is hidden and cancels it when it is shown again.
     internal void RequestTrim() { if (!IsExiting) (_trim ??= new(TrimDelay)).Request(); }
     internal void CancelTrim() => _trim?.Cancel();
 

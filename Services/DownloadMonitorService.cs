@@ -28,7 +28,7 @@ public sealed class DownloadMonitorService : IDisposable
         _timer.Tick += OnTick;
     }
 
-    // True while the 1 s timer runs (never before Start, after Dispose, or while locked).
+    // True while the 1 s timer runs (never before Start, after Dispose, or while locked/disconnected).
     internal bool IsSampling => _timer.IsEnabled;
 
     public void ConfigureAdapters(IReadOnlyDictionary<string, bool> overrides)

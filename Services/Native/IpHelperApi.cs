@@ -10,7 +10,7 @@ internal static class IpHelperApi
 {
     // MIB_IF_TABLE2 / MIB_IF_ROW2 layout from netioapi.h; all fields are fixed-size, so x86 and x64 match.
     internal const int RowsOffset = 8, RowSize = 1352;
-    internal const int GuidOffset = 12, AliasOffset = 28, DescriptionOffset = 542;
+    internal const int GuidOffset = 12, DescriptionOffset = 542;
     internal const int TypeOffset = 1128, OperStatusOffset = 1156, InOctetsOffset = 1208;
 
     [DllImport("iphlpapi.dll")]
@@ -64,7 +64,6 @@ internal static class IpHelperApi
         return sum ^ (xor * 31) ^ (ulong)count;
     }
 
-    internal static string Alias(IntPtr row) => Marshal.PtrToStringUni(row + AliasOffset) ?? "";
     internal static string Description(IntPtr row) => Marshal.PtrToStringUni(row + DescriptionOffset) ?? "";
     internal static uint Type(IntPtr row) => (uint)Marshal.ReadInt32(row, TypeOffset);
     internal static uint OperStatus(IntPtr row) => (uint)Marshal.ReadInt32(row, OperStatusOffset);

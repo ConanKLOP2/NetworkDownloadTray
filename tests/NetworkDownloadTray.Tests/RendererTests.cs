@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -42,7 +41,7 @@ public class RendererTests
         Assert.Equal(0, bitmap.GetPixel(0,0).A);
     }
 
-    // Captured from the MemoryStream/BinaryWriter encoder at 7dc41c6; output must stay byte-identical.
+    // Golden hashes: output must stay byte-identical.
     // "0" and "403" were re-captured when the 5-wide zero lost its diagonal slash.
     [Theory]
     [InlineData("0", 16, "8B5479FA26940DC4EB607A4E66EADE788EB01DD6783EBEFFB8B0D219B7C7D9DE")]
