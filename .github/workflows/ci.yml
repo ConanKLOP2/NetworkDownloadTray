@@ -5,15 +5,46 @@ on:
   push:
     branches: [master]
 
+# A newer push to a pull request replaces its running build. Pushes to master each keep their own run: a
+# documentation-only push must not cancel the build of the code merged just before it.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # Decides on a cheap runner whether the Windows build is needed. A workflow-level `paths` filter would leave the
+  # required check `build-test` waiting forever; a job skipped by `if` reports it as passed.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: diff
+        env:
+          # A pull request is checked out as its merge commit, whose first parent is the base branch.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        # Only files known not to reach the build are ignored; anything unexpected, including a failed diff, builds.
+        run: |
+          code=true
+          if files=$(git diff --name-only --no-renames "$BASE" HEAD) && [ -n "$files" ]; then
+            echo "$files"
+            if ! grep -qvE '\.md$|^LICENSE$|^\.github/dependabot\.yml$' <<< "$files"; then code=false; fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   build-test:
+    needs: changes
+    # Also runs when `changes` itself failed: only an explicit "false" may skip the build.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
