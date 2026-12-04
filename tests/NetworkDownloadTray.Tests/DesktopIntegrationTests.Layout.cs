@@ -146,6 +146,20 @@ public partial class DesktopIntegrationTests
         scroll.UpdateLayout();
     }
 
+    // However long the list, a scroll thumb stays whole and large enough to grab.
+    private static void AssertScrollThumbs(Window window, string scene)
+    {
+        foreach (var bar in Descendants<ScrollBar>(window, x => x.IsVisible))
+        {
+            var track = Descendant<Track>(bar);
+            bool vertical = bar.Orientation == Orientation.Vertical;
+            if (track.Thumb is not { IsVisible: true } thumb) continue;
+            double length = vertical ? thumb.ActualHeight : thumb.ActualWidth;
+            Assert.True(length >= 23.5 && LayoutInformation.GetLayoutClip(thumb) is null,
+                $"{scene}: {bar.Orientation} thumb {length} is short or clipped on a track {track.RenderSize}");
+        }
+    }
+
     // Every column of the first and last row can be scrolled clear of both grid scroll bars.
     private static void AssertGridReachable(DataGrid grid, string scene)
     {
@@ -183,6 +197,43 @@ public partial class DesktopIntegrationTests
             $"Focused row {bounds} is outside {viewport.RenderSize}");
     }
 
+    // Widths below, at and between the design sizes; heights on both sides of the compact layout. Windows limits
+    // a window to the real screen (1024x768 on CI), so nothing larger is asked for.
+    private static void AssertEveryScene(MainWindow window)
+    {
+        var grid = Named<DataGrid>(window, "AdapterGrid");
+        var diagnostics = Named<CheckBox>(window, "DiagnosticsCheckBox");
+        Size[] sizes = [new(640, 420), new(700, 480), new(800, 650), new(814, 600), new(900, 700), new(960, 728), new(1000, 745)];
+        foreach (bool highContrast in new[] { false, true })
+        {
+            window.ApplyTheme(highContrast);
+            foreach (var size in sizes)
+            {
+                window.FitToWorkArea(new Rect(0, 0, size.Width, size.Height));
+                window.Width = size.Width; window.Height = size.Height;
+                window.UpdateLayout();
+                Assert.Equal(size, new Size(window.Width, window.Height));
+                foreach (bool shown in new[] { true, false })
+                {
+                    diagnostics.IsChecked = shown;
+                    Assert.Equal(shown ? Visibility.Visible : Visibility.Collapsed,
+                        Named<Grid>(window, "DiagnosticsPanel").Visibility);
+                    // The height rules follow the viewport, which a hidden panel does not change.
+                    window.Height = size.Height - 1; window.UpdateLayout();
+                    window.Height = size.Height; window.UpdateLayout();
+                    string scene = $"{(highContrast ? "contrast" : "dark")}-{size.Width}x{size.Height}-{(shown ? "grid" : "plain")}";
+                    Settle(window);
+                    Snapshot(window, scene);
+                    AssertLayout(window, shown, scene);
+                    if (shown) AssertGridReachable(grid, scene);
+                    if (!highContrast) AssertScrollThumbs(window, scene); // High Contrast keeps the system scroll bars
+                }
+                diagnostics.IsChecked = true;
+            }
+        }
+        window.ApplyTheme(false);
+    }
+
     private static async Task AssertLayoutUnderStress()
     {
         var provider = new CrowdedProvider();
@@ -202,41 +253,17 @@ public partial class DesktopIntegrationTests
         window.UtcNow = () => now;
         window.ShowFromTray();
         var grid = Named<DataGrid>(window, "AdapterGrid");
-        var diagnostics = Named<Grid>(window, "DiagnosticsPanel");
         Assert.Equal(CrowdedProvider.Count, grid.Items.Count);
         Assert.Equal("24000000 Mbps", Named<TextBlock>(window, "SpeedText").Text);
 
-        // Widths below, at and between the design sizes; heights on both sides of the compact layout. Windows limits
-        // a window to the real screen (1024x768 on CI), so nothing larger is asked for.
-        Size[] sizes = [new(640, 420), new(700, 480), new(800, 650), new(814, 600), new(900, 700), new(960, 728), new(1000, 745)];
-        foreach (bool highContrast in new[] { false, true })
+        try
         {
-            window.ApplyTheme(highContrast);
-            foreach (var size in sizes)
-            {
-                window.FitToWorkArea(new Rect(0, 0, size.Width, size.Height));
-                window.Width = size.Width; window.Height = size.Height;
-                window.UpdateLayout();
-                Assert.Equal(size, new Size(window.Width, window.Height));
-                foreach (bool shown in new[] { true, false })
-                {
-                    Named<CheckBox>(window, "DiagnosticsCheckBox").IsChecked = shown;
-                    Assert.Equal(shown ? Visibility.Visible : Visibility.Collapsed, diagnostics.Visibility);
-                    // The height rules follow the viewport, which a hidden panel does not change.
-                    window.Height = size.Height - 1; window.UpdateLayout();
-                    window.Height = size.Height; window.UpdateLayout();
-                    string scene = $"{(highContrast ? "contrast" : "dark")}-{size.Width}x{size.Height}-{(shown ? "grid" : "plain")}";
-                    Settle(window);
-                    Snapshot(window, scene);
-                    AssertLayout(window, shown, scene);
-                    if (shown) AssertGridReachable(grid, scene);
-                }
-                Named<CheckBox>(window, "DiagnosticsCheckBox").IsChecked = true;
-            }
+            AssertEveryScene(window);
+            Assert.Equal(tray.Error, Named<TextBlock>(window, "TrayStatusText").Text);
         }
-        window.ApplyTheme(false);
-        Assert.Equal(tray.Error, Named<TextBlock>(window, "TrayStatusText").Text);
-        tray.IsCreated = true; // Esc below only hides while a tray icon exists
+        // Esc below only hides while a tray icon exists; after a failure, shutdown must be able to close the window,
+        // or its "Tray is unavailable" dialog would replace the real assertion message.
+        finally { tray.IsCreated = true; }
 
         // Focus on a row far outside the realized ones survives a refresh and a membership change while hidden.
         grid.ScrollIntoView(grid.Items[50], grid.Columns[1]);

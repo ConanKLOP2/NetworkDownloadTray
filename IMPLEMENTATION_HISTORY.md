@@ -295,3 +295,12 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Kết quả: các cảnh đều đạt; ảnh 640x420 cho thấy thumb cuộn dọc của bảng (theme tối) bị cắt còn vài pixel, chưa sửa.
 - Chưa kiểm: cửa sổ rộng hơn 1000 hoặc cao hơn 745, DPI 125–200%, High Contrast thật, menu/dropdown đang mở, chưa chạy trên CI.
 - Bước tiếp theo: PR khi được yêu cầu.
+
+## 2026-12-04 — R13 — Thumb cuộn bị cắt khi danh sách dài (theme tối)
+
+- Mục tiêu: thumb cuộn dọc của bảng không còn bị cắt còn vài pixel ở cửa sổ thấp với nhiều adapter.
+- Files thay đổi: `Themes/Dark.xaml`, `tests/NetworkDownloadTray.Tests/DesktopIntegrationTests.Layout.cs`.
+- Thay đổi chính: `Track` tính độ dài thumb và chỉ chặn dưới bằng nửa kích thước nút cuộn hệ thống, nên `MinHeight="24"` trên thumb chỉ làm nó bị cắt; thay bằng ghi đè giá trị đó (48) trong `Track.Resources` cho cả hai chiều. Test kiểm thumb dài ít nhất 24 và không bị cắt; khi assertion trong phần stress thất bại, hộp thoại "Tray is unavailable" lúc đóng app không còn che thông báo thật.
+- Kiểm tra đã chạy: test mới thất bại trước khi sửa (`dark-640x420-grid`); sau khi sửa `dotnet build -c Release --no-incremental` 0 warning, `dotnet test -c Release` 220 passed, 0 failed, 1 skipped có chủ đích; mở xem ảnh trước và sau.
+- Chưa kiểm: kéo thumb bằng chuột thật, DPI 125–200%, chưa chạy trên CI.
+- Bước tiếp theo: PR khi được yêu cầu.
