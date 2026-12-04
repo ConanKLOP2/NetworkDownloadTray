@@ -9,7 +9,6 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using NetworkDownloadTray.Models;
 using NetworkDownloadTray.Services;
@@ -352,17 +351,7 @@ public partial class DesktopIntegrationTests
                         clock++; provider.Bytes += 10_000_000;
                         await monitor.RefreshAsync();
                         window.UpdateLayout();
-                        string? output = Environment.GetEnvironmentVariable("NDT_TEST_ARTIFACTS");
-                        if (output != null)
-                        {
-                            Directory.CreateDirectory(output);
-                            var target = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-                            target.Render(window);
-                            var encoder = new PngBitmapEncoder();
-                            encoder.Frames.Add(BitmapFrame.Create(target));
-                            using var file = File.Create(Path.Combine(output, "window-smoke.png"));
-                            encoder.Save(file);
-                        }
+                        Snapshot(window, "window-smoke");
                         step = "static window invariants";
                         AssertGridColumnInvariants(window);
                         AssertThemeBrushKeys();
@@ -386,6 +375,8 @@ public partial class DesktopIntegrationTests
                         await AssertSettingsInteractions(monitor, () => clock++);
                         step = "window states";
                         await AssertWindowStates(monitor, provider, () => clock++);
+                        step = "layout under stress";
+                        await AssertLayoutUnderStress();
                         step = "shutdown";
                         app.Shutdown();
                     }

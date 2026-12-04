@@ -285,3 +285,13 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Kiểm tra đã chạy: `dotnet build -c Release --no-incremental -warnaserror` 0 warning; `dotnet test -c Release` 220 passed, 0 failed, 1 skipped có chủ đích (sau khi merge master có R10); `NativeTrayTests` với `NDT_DESKTOP_TESTS=1` pass; publish profile `win-x64` thành công (runtime pack 10.0.15).
 - Vấn đề còn lại: EXE đã publish chưa chạy thử; các mục desktop thủ công trong `RELEASE_CHECKLIST.md`; chủ repo cần quyết định về bản Rust/.NET dùng chung settings và Run, miễn trừ NU1903/NU1904, bật secret scanning/Dependabot alerts.
 - Bước tiếp theo: PR.
+
+## 2026-12-04 — R12 — Test hình học và dữ liệu xấu cho cửa sổ
+
+- Mục tiêu: kiểm bằng hình học thay vì chỉ hỏi phần tử có trong cây giao diện, với dữ liệu giống trường hợp xấu.
+- Files thay đổi: `tests/NetworkDownloadTray.Tests/DesktopIntegrationTests.Layout.cs` (mới), `DesktopIntegrationTests.cs`.
+- Thay đổi chính: 7 cỡ cửa sổ (640x420 đến 1000x745), bật/tắt bảng, theme tối và High Contrast; 60 adapter tên dài có dấu/CJK, bộ đếm lớn, đường dẫn startup và lỗi tray dài; kiểm không bị cắt, không chồng nhau, cuộn tới được; focus ở dòng ngoài vùng ảo hóa. `NDT_TEST_ARTIFACTS=<thư mục>` xuất ảnh từng cảnh, giữ đúng lề.
+- Kiểm tra đã chạy: `dotnet build -c Release --no-incremental` 0 warning; `dotnet test -c Release` 3 lần, 220 passed, 0 failed, 1 skipped có chủ đích (assertion mới nằm trong smoke test sẵn có); đã mở xem một phần ảnh.
+- Kết quả: các cảnh đều đạt; ảnh 640x420 cho thấy thumb cuộn dọc của bảng (theme tối) bị cắt còn vài pixel, chưa sửa.
+- Chưa kiểm: cửa sổ rộng hơn 1000 hoặc cao hơn 745, DPI 125–200%, High Contrast thật, menu/dropdown đang mở, chưa chạy trên CI.
+- Bước tiếp theo: PR khi được yêu cầu.
