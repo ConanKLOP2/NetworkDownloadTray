@@ -140,7 +140,9 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
 - PR body: Vietnamese, with **Đã kiểm chứng** (commands run, results) and **Chưa kiểm chứng** (what was not run or
   seen), then the attribution line. Update README and docs in the same PR that changes behaviour.
 - Decisions the user must take: state the situation, 2–4 options with pros and cons, one recommendation and what
-  happens next. Log non-obvious decisions (what, why, how to reverse) as a dated entry in `IMPLEMENTATION_HISTORY.md`.
+  happens next. Log non-obvious decisions (what, why, how to reverse) in `docs/DECISIONS.md`: newest last, ids
+  `D<number>`, one heading format; on an id collision between branches renumber to the next free id. Steps
+  go to `IMPLEMENTATION_HISTORY.md`.
 - After the PR shows MERGED (squash: `git diff <head> origin/master` is empty), delete its local and remote branch,
   remove its worktree and build/scratch directories. `master` is not deleted by GitHub on merge (setting is off).
 
