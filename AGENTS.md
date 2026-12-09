@@ -9,8 +9,10 @@ Windows-only WPF tray app (.NET 10, `net10.0-windows`) that shows **download Mbp
 the system tray, sampled once per second. Single project + one xUnit test project.
 
 - Dependencies: `H.NotifyIcon.Wpf` 2.4.1 (tray), `CommunityToolkit.Mvvm` (`ObservableObject`).
-- Communication: the user writes English or Vietnamese — reply in the language they used.
-  Project docs (`README.md`, `PLAN.md`, `IMPLEMENTATION_HISTORY.md`, `RELEASE_CHECKLIST.md`) are Vietnamese; keep them so.
+- Language: chat answers, PR bodies, UI text and project docs (`README.md`, `PLAN.md`, `IMPLEMENTATION_HISTORY.md`,
+  `RELEASE_CHECKLIST.md`, `OPTIMIZATION_PLAN.md`) are Vietnamese. Code, comments, commit messages and agent files
+  (`AGENTS.md`, `CLAUDE.md`) are English. `CLAUDE.md` only points here; keep each rule in one place.
+- Keep this file short. Do not commit agent-generated report or status files; history goes to `IMPLEMENTATION_HISTORY.md`.
 
 ## Commands
 
@@ -100,8 +102,20 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
 ## Safety rules for agents
 
 - Tests must use a temp-path `SettingsService` and a fake `IStartupStore` (see `DesktopIntegrationTests`).
-- Put benchmark harnesses and scratch projects outside the repo. Measure CPU time and allocations
-  (`GC.GetAllocatedBytesForCurrentThread`) against a baseline build; wall time is noisy under parallel builds.
+- Put benchmark harnesses and scratch projects outside the repo, and delete them in the same turn. Measure CPU time and
+  allocations (`GC.GetAllocatedBytesForCurrentThread`) against a baseline build; wall time is noisy under parallel builds.
+- Tests and checks never touch real machine state (registry, `%AppData%`/`%LocalAppData%`, real settings or logs, the
+  user's session, live services). No real mouse/keyboard, foreground window or screen capture outside the private desktop
+  of the UI smoke test; no fixed-sleep asserts (use the dispatcher `Settle` helper). Test temp data is made through a
+  self-cleaning helper (`using`/`Dispose`).
+- Never commit or print secrets, tokens or personal data (including real logs and `settings.json` from a machine). Ask
+  first before deleting or overwriting user data, changing repository settings, publishing or deploying.
+- Do not report done on an unverified claim: rebuild and rerun the commands on the final head, say what was **not**
+  run or seen, and treat a test that fails once and passes on rerun as a bug until reproduced.
+- Windows shell: PowerShell 5.1 has no `&&`. Never read-modify-write non-ASCII (Vietnamese) or CRLF files with
+  `Get-Content`/`Set-Content`; use the Edit/Write tools. Git Bash rewrites `/switches` and mangles backslashes: use raw
+  strings for Windows paths. Bound long commands with timeouts, run at most two heavy builds at once, stop only
+  processes you started, and after the same failure twice change the approach.
 
 ## Git workflow
 
@@ -117,7 +131,38 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
   If the user says otherwise for a given PR, follow that instead.
 - If you find yourself on `master` with uncommitted changes, create the branch before committing
   (`git switch -c <branch>` keeps the working-tree changes).
-- Never force-push, rewrite published history, or skip hooks unless the user explicitly asks.
+- Never force-push, rewrite published history, `git reset --hard` shared work, use a bare `git stash`, skip hooks
+  or change git identity / repository settings unless the user explicitly asks. Bring a branch up to date by merging
+  `origin/master` into it, never by rebasing it.
+- One branch and one PR per task, no stacked PRs. Parallel agents each use their own git worktree.
+- Commit messages: English, short imperative subject (`type(scope): subject`), multi-line ones through
+  `git commit -F <file>`, ending with the attribution line the session gives. Stage only the task's files (no `git add -A`).
+- PR body: Vietnamese, with **Đã kiểm chứng** (commands run, results) and **Chưa kiểm chứng** (what was not run or
+  seen), then the attribution line. Update README and docs in the same PR that changes behaviour.
+- Decisions the user must take: state the situation, 2–4 options with pros and cons, one recommendation and what
+  happens next. Log non-obvious decisions (what, why, how to reverse) as a dated entry in `IMPLEMENTATION_HISTORY.md`.
+- After the PR shows MERGED (squash: `git diff <head> origin/master` is empty), delete its local and remote branch,
+  remove its worktree and build/scratch directories. `master` is not deleted by GitHub on merge (setting is off).
+
+### Merging and CI
+
+- Required check on `master`: **`build-test`** (branch need not be up to date). The repo allows merge, squash and
+  rebase; history is squash (one commit per PR, `(#N)` in the subject).
+- Merging does not depend on any app tool. Whoever merges (the lead session, or GitHub via auto-merge) needs
+  `build-test` green on the **exact head sha**: `gh pr merge <N> --squash --match-head-commit <sha>` (or
+  `gh pr merge <N> --squash --auto`). Subagents prepare PRs and never merge. Never merge red or pending, never
+  disable or skip a check, and fix a red CI at its cause — never weaken a test or a warning-as-error. If a permission
+  prompt blocks the merge, stop and give the user the exact command.
+- `.github/workflows/ci.yml` (keep this list in step with it): triggers are `pull_request` and push to `master`.
+  A `changes` job (ubuntu) sets `code=false` only when every changed file is `*.md`, `LICENSE` or
+  `.github/dependabot.yml`; `build-test` (windows-latest, 15 min) is then skipped by `if`, which still satisfies the
+  required check. Never add a workflow-level `paths` filter (the required check would wait forever). A newer push to a
+  PR cancels its running build; `master` runs are never cancelled. Actions are pinned by commit SHA (Dependabot
+  updates them). All runners are GitHub-hosted.
+- Local commands equal CI: `dotnet build NetworkDownloadTray.sln -c Release -warnaserror
+  "-p:WarningsNotAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904"` then `dotnet test NetworkDownloadTray.sln -c Release
+  --no-build`. Warnings are errors; NuGet audit advisories (NU1901–NU1904) are the only exemption. A new warning
+  suppression needs a one-line reason.
 
 ## Tests — gotchas
 
@@ -151,11 +196,11 @@ compared automatically and CI does not produce them. Manual checks stay in `RELE
 
 ## Performance budget (Release, ~36 adapters)
 
-| Path | Budget | Measured 2026-09-23 |
+| Path | Budget | Measured (date in each row) |
 |---|---|---|
 | Per-second tick (`ReadWithDiagnostics`) | ≤ 1 ms CPU, ≤ 2 KB alloc | ~0.08–0.15 ms, 0.86 KB (2026-11-29, hot-adapter fast path; a full `GetIfTable2` read every 5 s costs ~0.65 ms, 2.6 KB) |
-| Adapter re-enumeration (`GetAllNetworkInterfaces`) | only on GUID-set change / NetworkChange / 10 min | 13–20 ms, ~53 KB when it fires |
-| `AdapterCounterTracker.Sample` | 0 B alloc | 0 B |
+| Adapter re-enumeration (`GetAllNetworkInterfaces`) | only on GUID-set change / NetworkChange / 10 min | 13–20 ms, ~53 KB when it fires (2026-09-23) |
+| `AdapterCounterTracker.Sample` | 0 B alloc | 0 B (2026-09-23) |
 | Icon rebuild 32 px (on text change) | ≤ 0.8 ms | 0.15–0.19 ms (2026-11-29) |
 
 Rejected on purpose (don't re-propose without new data): closing/recreating `MainWindow` after hide (measured: private bytes stay ~47 MB after a real Close + GC, WPF types remain loaded), caching `TrayIconSize.Read()` (2 µs),
