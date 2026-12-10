@@ -144,8 +144,8 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
   happens next. Log non-obvious decisions (what, why, how to reverse) in `docs/DECISIONS.md`: newest last, ids
   `D<number>`, one heading format; on an id collision between branches renumber to the next free id. Steps
   go to `IMPLEMENTATION_HISTORY.md`.
-- After the PR shows MERGED (squash: `git diff <head> origin/master` is empty), delete its local and remote branch,
-  remove its worktree and build/scratch directories. `master` is not deleted by GitHub on merge (setting is off).
+- After the PR shows MERGED (squash: `git diff <head> origin/master` is empty), delete its local branch and remove its
+  worktree and build/scratch directories. GitHub deletes the remote branch on merge (`delete_branch_on_merge` is on).
 
 ### Merging and CI
 
