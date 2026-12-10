@@ -322,3 +322,16 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Kiểm tra đã chạy: chạy đoạn script lọc trên máy với các commit cũ và các trường hợp base sai; chưa chạy trên GitHub.
 - Không làm: cache NuGet (restore chỉ 4–5 s, cần thêm lock file); giữ run trên `master` sau merge vì branch protection không bắt PR cập nhật với base.
 - Bước tiếp theo: PR.
+
+## 2026-12-09 — R16 — Rà soát tài liệu và bổ sung ghi chép còn thiếu
+
+- Mục tiêu: đối chiếu toàn bộ tài liệu với code, workflow CI và test; ghi lại các thay đổi chưa có mục.
+- Files thay đổi: `AGENTS.md`, `OPTIMIZATION_PLAN.md`, `IMPLEMENTATION_HISTORY.md`.
+- Thay đổi chính:
+  - Bổ sung cho PR #6 (2026-12-03, chưa có mục riêng): `DownloadMonitorService` theo dõi khóa phiên (`_locked`) và ngắt kết nối (`_disconnected`) riêng, nên kết nối lại khi màn hình còn khóa không tiếp tục lấy mẫu; Suspend vẫn chỉ reset. Test thêm trong `MonitorTests.cs`.
+  - Ghi nhận PR #18 và #19 (2026-12-09): quy tắc làm việc trong `AGENTS.md` và `docs/DECISIONS.md` (D1–D5).
+  - `AGENTS.md`: nút "Minimize to Tray" (không phải nút Minimize của thanh tiêu đề) đi qua `HideToTray`; bỏ số 2,6 KB của lần đọc đầy đủ vì không có số đo ghi lại (ghi chép chỉ có ~0,65 ms; 3,1 KB là số trước đường nhanh); nêu rõ `OPTIMIZATION_PLAN.md` mục 1–8 là bản tiếng Anh gốc.
+  - `OPTIMIZATION_PLAN.md`: mục thiết kế Suspend và bảng rủi ro khớp với code (Suspend chỉ reset); tuổi tối đa của cache là 10 phút (30 s chỉ khi adapter không có hàng native).
+- Kiểm tra đã chạy: đối chiếu `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/DECISIONS.md`, `PLAN.md`, `OPTIMIZATION_PLAN.md`, `RELEASE_CHECKLIST.md`, `IMPLEMENTATION_HISTORY.md` với code, csproj, pubxml, `ci.yml`, test và `git log`; mọi liên kết tương đối còn đúng; mỗi phát hiện được một lượt kiểm chứng phản biện. Chỉ đổi tài liệu.
+- Chưa kiểm: số đo hiệu năng (không chạy lại benchmark), cài đặt branch protection trên GitHub, số test/thời gian CI cũ.
+- Bước tiếp theo: PR.

@@ -10,7 +10,8 @@ the system tray, sampled once per second. Single project + one xUnit test projec
 
 - Dependencies: `H.NotifyIcon.Wpf` 2.4.1 (tray), `CommunityToolkit.Mvvm` (`ObservableObject`).
 - Language: chat answers, PR bodies, UI text and project docs (`README.md`, `PLAN.md`, `IMPLEMENTATION_HISTORY.md`,
-  `RELEASE_CHECKLIST.md`, `OPTIMIZATION_PLAN.md`) are Vietnamese. Code, comments, commit messages and agent files
+  `RELEASE_CHECKLIST.md`, `OPTIMIZATION_PLAN.md`) are Vietnamese (the first eight sections of
+  `OPTIMIZATION_PLAN.md` are the original English record; new sections are Vietnamese). Code, comments, commit messages and agent files
   (`AGENTS.md`, `CLAUDE.md`) are English. `CLAUDE.md` only points here; keep each rule in one place.
 - Keep this file short. Do not commit agent-generated report or status files; history goes to `IMPLEMENTATION_HISTORY.md`.
 
@@ -71,7 +72,7 @@ NetworkStatisticsProvider  (cached NetworkInterface list + one GetIfTable2 per t
   `MainWindow.ApplyTheme`; control styles exist only in the dark one) via `DynamicResource`. Keep fixed grid columns'
   `MinWidth` equal to `Width` (star columns would squeeze them) and column virtualization off (it mis-renders with star
   columns). The size is clamped to the monitor work area; short windows compact, then scroll. Esc, the X button and
-  Minimize all go through `HideToTray`; filter and sort live as long as the window. Access keys require Alt
+  the "Minimize to Tray" button go through `HideToTray` (the title-bar Minimize only minimizes to the taskbar); filter and sort live as long as the window. Access keys require Alt
   (`OnTextInput` swallows bare letters). Tab leaves the read-only grid in one step and enters it explicitly (`EnterGrid`;
   `TabNavigation=Once` forgets recreated cells). View refreshes keep cell focus (nearest row if it left the view, the
   filter if none is left). Without keyboard focus the restore waits until it returns: setting even logical focus then
@@ -200,7 +201,7 @@ compared automatically and CI does not produce them. Manual checks stay in `RELE
 
 | Path | Budget | Measured (date in each row) |
 |---|---|---|
-| Per-second tick (`ReadWithDiagnostics`) | ≤ 1 ms CPU, ≤ 2 KB alloc | ~0.08–0.15 ms, 0.86 KB (2026-11-29, hot-adapter fast path; a full `GetIfTable2` read every 5 s costs ~0.65 ms, 2.6 KB) |
+| Per-second tick (`ReadWithDiagnostics`) | ≤ 1 ms CPU, ≤ 2 KB alloc | ~0.08–0.15 ms, 0.86 KB (2026-11-29, hot-adapter fast path; a full `GetIfTable2` read every 5 s costs ~0.65 ms) |
 | Adapter re-enumeration (`GetAllNetworkInterfaces`) | only on GUID-set change / NetworkChange / 10 min | 13–20 ms, ~53 KB when it fires (2026-09-23) |
 | `AdapterCounterTracker.Sample` | 0 B alloc | 0 B (2026-09-23) |
 | Icon rebuild 32 px (on text change) | ≤ 0.8 ms | 0.15–0.19 ms (2026-11-29) |

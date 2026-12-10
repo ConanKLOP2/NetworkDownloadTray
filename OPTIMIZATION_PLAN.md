@@ -116,7 +116,7 @@ believes another file must change, it stops and reports instead of editing.
 - **Membership + metadata** (which adapters exist, their `Id`, `Name`, `Description`, `NetworkInterfaceType`)
   come from `NetworkInterface.GetAllNetworkInterfaces()`, **cached**. The cache is invalidated when:
   `NetworkChange.NetworkAddressChanged` fires, or `NetworkChange.NetworkAvailabilityChanged` fires, or it is older
-  than 30 s, or a cached adapter's GUID is absent from the current `GetIfTable2` result (adapter removed).
+  than the max cache age (now 10 min; 30 s only when an adapter has no native row, see §9), or a cached adapter's GUID is absent from the current `GetIfTable2` result (adapter removed).
   Invalidation sets a `volatile bool`; re-enumeration happens lazily on the next `Read()` on the sampling thread.
 - **Live values** (`OperationalStatus`, `BytesReceived`) come from a single `GetIfTable2` call, joined by
   `Guid` (parse `NetworkInterface.Id` with `Guid.TryParse`; never compare strings).
@@ -194,7 +194,7 @@ Replace `diagnostics.First(x => x.Included)` with the description captured durin
 On `SessionLock`/`ConsoleDisconnect`/`RemoteDisconnect`: stop the timer and `ResetMeasurements()`.
 On `SessionUnlock`/`ConsoleConnect`/`RemoteConnect`: `ResetMeasurements()`, start the timer, `_ = RefreshAsync()`.
 Marshal to the dispatcher exactly like `OnPowerModeChanged`. Unsubscribe in `Dispose`. Suspend (`PowerModes.Suspend`)
-should also stop the timer; `Resume` restarts it.
+only resets the baseline and never stops the timer (see §8: `SystemEvents` does not report `PBT_APMRESUMEAUTOMATIC`).
 
 **Tests:** extend `AdapterTests`/`ReaderTests`; new `MonitorTests.cs` covering: override change while a slow provider
 read is in flight does not block (provider blocks on a `ManualResetEventSlim`; `ConfigureAdapters` returns within
@@ -237,7 +237,7 @@ only for changed properties (`Included`, `Status`, `BytesReceived`, `ExclusionRe
 |--------------------------------------------------------------|--------------------------------------------------------------------|
 | `GetIfTable2` row set/fields differ on other Windows builds  | Membership from `NetworkInterface`; join by Guid; managed fallback |
 | Struct offset error → garbage counters                       | Offsets verified 36/36; cross-check test runs on every test pass   |
-| Session lock handling leaves the timer stopped               | Unlock/Resume always restart; smoke test; `Start()` idempotent     |
+| Session lock handling leaves the timer stopped               | Unlock/Resume always restart, Suspend never stops the timer; smoke test; `Start()` idempotent     |
 | Lazy window → `MainWindow` null in some path                 | Single `GetOrCreateWindow()`; smoke test covers Open/Exit          |
 | Each task is one commit                                      | `git revert <sha>` per area                                        |
 
