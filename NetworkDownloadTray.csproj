@@ -10,7 +10,8 @@
     <RootNamespace>NetworkDownloadTray</RootNamespace>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <TieredPGO>true</TieredPGO>
+    <TieredPGO>false</TieredPGO>
+    <EventSourceSupport>false</EventSourceSupport>
     <DefaultItemExcludes>$(DefaultItemExcludes);work\**;outputs\**</DefaultItemExcludes>
   </PropertyGroup>
 

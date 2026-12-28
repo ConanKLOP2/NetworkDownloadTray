@@ -25,7 +25,7 @@ dotnet test  NetworkDownloadTray.sln -c Release --filter "FullyQualifiedName~Ren
 
 - Native tray test needs an interactive desktop with Explorer: set `NDT_DESKTOP_TESTS=1`, run, then unset.
 - Publish (never trim, never `InvariantGlobalization`):
-  - `-p:PublishProfile=portable` → framework-dependent, `outputs\portable` (copy the whole folder).
+  - `-p:PublishProfile=portable` → framework-dependent + ReadyToRun, **x64 only**, `outputs\portable` (copy the whole folder).
   - `-p:PublishProfile=win-x64` → self-contained single file + ReadyToRun, `outputs\win-x64`.
   - To publish elsewhere add `"-p:PublishDir=<dir>\"`. If `NetworkDownloadTray.exe` is running from that
     folder, its files are locked (single-instance app): stop the process first, relaunch it afterwards, and say so.

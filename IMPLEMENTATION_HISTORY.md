@@ -335,3 +335,14 @@ File này ghi lại tuần tự mọi thay đổi theo `PLAN.md`.
 - Kiểm tra đã chạy: đối chiếu `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/DECISIONS.md`, `PLAN.md`, `OPTIMIZATION_PLAN.md`, `RELEASE_CHECKLIST.md`, `IMPLEMENTATION_HISTORY.md` với code, csproj, pubxml, `ci.yml`, test và `git log`; mọi liên kết tương đối còn đúng; mỗi phát hiện được một lượt kiểm chứng phản biện. Chỉ đổi tài liệu.
 - Chưa kiểm: số đo hiệu năng (không chạy lại benchmark), cài đặt branch protection trên GitHub, số test/thời gian CI cũ.
 - Bước tiếp theo: PR.
+
+## 2026-12-28 — R17 — Giảm RAM và JIT lúc chạy
+
+- Mục tiêu: giảm RAM, CPU khởi động mà không đổi hành vi.
+- Files thay đổi: `App.xaml.cs`, `NetworkDownloadTray.csproj`, `Properties/PublishProfiles/portable.pubxml`, `AGENTS.md`, `docs/DECISIONS.md` (D6).
+- Thay đổi chính: WPF render phần mềm; tắt TieredPGO và EventSource; bản portable ReadyToRun x64.
+- Số đo: private bytes khi cửa sổ mở ~55–60 MB xuống ~34–36 MB; method JIT lúc chạy 121 xuống 37.
+- Kiểm tra đã chạy: build Release 0 cảnh báo; test 220 đạt, 1 bỏ qua (`NativeTrayTests`).
+- Chưa kiểm: nhìn bằng mắt khi render phần mềm (scroll thumb, High Contrast, cửa sổ snap), trạng thái ẩn + trim, CPU của riêng TieredPGO/EventSource.
+- Không làm: bỏ closure mỗi tick và source-generated JSON (lợi ích nhỏ, chưa xong).
+- Bước tiếp theo: PR.
