@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 using NetworkDownloadTray.Models;
 using NetworkDownloadTray.Services;
 
@@ -27,6 +29,8 @@ public partial class App : Application, IMemoryTrim
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Must run before the first HwndTarget (any window or tray HwndSource) exists.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         base.OnStartup(e);
 
         _instance = new SingleInstance(@"Local\NetworkDownloadTray");

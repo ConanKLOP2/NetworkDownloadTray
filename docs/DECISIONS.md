@@ -35,3 +35,10 @@ Số đo và chi tiết tối ưu hoá nằm ở `OPTIMIZATION_PLAN.md`; lịch 
 - **Gì:** job `changes` (ubuntu) tính `code=false` nếu mọi file đổi là `*.md`, `LICENSE` hoặc `.github/dependabot.yml`; `build-test` bị bỏ qua bằng `if`.
 - **Vì sao:** job bị bỏ qua vẫn thoả check bắt buộc `build-test`; bộ lọc `paths` ở cấp workflow sẽ làm check chờ mãi.
 - **Đảo ngược:** xoá job `changes` và điều kiện `if` trong `.github/workflows/ci.yml`.
+
+## D6 — WPF render bằng phần mềm; tắt TieredPGO và EventSource; bản portable ReadyToRun x64 (2026-12-28)
+
+- **Gì:** `RenderOptions.ProcessRenderMode = SoftwareOnly` trong `OnStartup`; `TieredPGO=false`, `EventSourceSupport=false`; `portable.pubxml` thêm `RuntimeIdentifier=win-x64` và `PublishReadyToRun`.
+- **Vì sao:** cửa sổ chỉ là một bảng nhỏ, không cần GPU: private bytes khi cửa sổ mở giảm từ khoảng 55–60 MB xuống 34–36 MB (harness trong tiến trình, 7 lần mỗi chế độ), CPU không khác biệt rõ. ReadyToRun: số method phải JIT lúc chạy từ 121 xuống 37. TieredPGO/EventSource: theo phân tích, chưa đo riêng.
+- **Đánh đổi:** bản portable chỉ chạy trên Windows x64; `dotnet-counters`/EventListener không còn dùng được.
+- **Đảo ngược:** bỏ từng dòng tương ứng.
